@@ -12,6 +12,17 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js"></script>
   <script src="https://unpkg.com/lucide@1.43.0/dist/umd/lucide.min.js"></script>
   <style>
+    @property --fade-start {
+      syntax: "<length>";
+      inherits: false;
+      initial-value: 0px;
+    }
+    @property --fade-end {
+      syntax: "<length>";
+      inherits: false;
+      initial-value: 0px;
+    }
+
     :root {
       color-scheme: light;
 
@@ -303,7 +314,7 @@
     .page-grid {
       display: grid;
       grid-template-columns: minmax(0, 1fr);
-      gap: var(--space-xl);
+      gap: var(--space-lg);
       padding: var(--space-lg);
       max-width: 1320px;
       margin: 0 auto;
@@ -416,26 +427,113 @@
       padding-left: var(--space-lg);
     }
 
-    /* Section Nav Strip */
-    .section-nav {
+    /* Top Tabbed Module Navigation */
+    .dashboard-tabs {
       display: flex;
-      flex-wrap: wrap;
-      gap: var(--space-xs) var(--space-lg);
+      flex-direction: column;
+      gap: var(--space-md);
+    }
+    .tab-bar-shell {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background-color: var(--background);
+      padding-top: var(--space-xs);
       border-bottom: var(--hairline);
-      padding-bottom: var(--space-sm);
     }
-    .section-nav a {
-      text-decoration: none;
+    .module-tablist {
+      display: flex;
+      flex-wrap: nowrap;
+      align-items: stretch;
+      gap: var(--space-xs);
+      overflow-x: auto;
+      scrollbar-width: none;
+      scroll-snap-type: inline proximity;
+      --fade-size: 2.5rem;
+      --fade-start-pos: 0;
+      --fade-end-pos: 100%;
+      scroll-padding-inline: var(--fade-size);
+      mask:
+        linear-gradient(black, black) no-clip subtract,
+        linear-gradient(to right, black, transparent) var(--fade-start-pos) 0 / var(--fade-start) 100% no-repeat no-clip,
+        linear-gradient(to right, transparent, black) var(--fade-end-pos) 0 / var(--fade-end) 100% no-repeat no-clip;
+      animation: reveal-fade-start linear both, hide-fade-end linear both;
+      animation-timeline: scroll(self inline);
+      animation-range: 0 var(--fade-size), calc(100% - var(--fade-size)) 100%;
+    }
+    .module-tablist::-webkit-scrollbar {
+      display: none;
+    }
+    @keyframes reveal-fade-start {
+      to { --fade-start: var(--fade-size); }
+    }
+    @keyframes hide-fade-end {
+      from { --fade-end: var(--fade-size); }
+    }
+    @supports not (animation-timeline: scroll()) {
+      .module-tablist {
+        transition: --fade-start 0.2s, --fade-end 0.2s;
+      }
+      .module-tablist.more-start {
+        --fade-start: var(--fade-size);
+      }
+      .module-tablist.more-end {
+        --fade-end: var(--fade-size);
+      }
+    }
+    .module-tab {
+      flex: none;
+      scroll-snap-align: start;
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      min-height: 44px;
+      padding: var(--space-sm) var(--space-md);
+      background: transparent;
+      border: 0;
+      border-radius: var(--rounded) var(--rounded) 0 0;
       color: var(--on-surface-variant);
-      font-weight: 500;
+      font-family: var(--font-label);
       font-size: 0.875rem;
-      padding: var(--space-xs) 0;
-      border-bottom: 2px solid transparent;
-      transition: color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out);
+      font-weight: 600;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: color var(--dur-micro) var(--ease-out), background-color var(--dur-micro) var(--ease-out);
     }
-    .section-nav a:hover, .section-nav a:focus-visible {
+    .module-tab .tab-num {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      color: var(--tertiary);
+    }
+    .module-tab:hover {
       color: var(--primary);
-      border-bottom-color: var(--outline);
+      background-color: var(--surface-tint);
+    }
+    .module-tab[aria-selected="true"] {
+      color: var(--primary);
+      background-color: var(--surface-container-low);
+    }
+    .module-tab[aria-selected="true"]::after {
+      content: "";
+      position: absolute;
+      inset: auto 0 0;
+      border-block-end: 3px solid var(--outline);
+    }
+    .module-tab[aria-selected="true"] .tab-num {
+      color: var(--primary);
+    }
+    .tab-panels {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .tab-panel {
+      grid-area: 1 / 1;
+      min-width: 0;
+    }
+    .tab-panel .section-head {
+      border-top: none;
+      padding-top: var(--space-xs);
     }
 
     /* KPI Row (Charter Treatment #3 & #4) */
@@ -960,14 +1058,6 @@
       </div>
     </section>
 
-    <!-- Module Quick Navigation -->
-    <nav class="section-nav" aria-label="儀表板模組導覽">
-      <a href="#mod-1">01 基金基本資料與淨值走勢</a>
-      <a href="#mod-2">02 資產配置與期貨部位總覽</a>
-      <a href="#mod-3">03 持股健檢與集中度分析</a>
-      <a href="#mod-4">04 期間持股差異與戰術分析</a>
-    </nav>
-
     <!-- Headline KPI Cards -->
     <section class="kpi-grid" aria-label="核心指標總覽">
       <article class="figure-card">
@@ -997,8 +1087,33 @@
       </article>
     </section>
 
-    <!-- MODULE 1: Fund Profile & Historical NAV -->
-    <section id="mod-1" class="module-section">
+    <!-- Top Tabbed Module Navigation -->
+    <div class="dashboard-tabs" id="dashboard-tabs">
+      <div class="tab-bar-shell">
+        <div class="module-tablist" id="module-tablist" role="tablist" focusgroup="tablist nomemory" aria-label="儀表板模組分頁">
+          <button type="button" class="module-tab" role="tab" id="tab-mod-1" data-panel="mod-1" aria-selected="true" tabindex="0" focusgroupstart>
+            <span class="tab-num">01</span>
+            <span>基金基本資料與淨值走勢</span>
+          </button>
+          <button type="button" class="module-tab" role="tab" id="tab-mod-2" data-panel="mod-2" aria-selected="false" tabindex="-1">
+            <span class="tab-num">02</span>
+            <span>資產配置與期貨部位總覽</span>
+          </button>
+          <button type="button" class="module-tab" role="tab" id="tab-mod-3" data-panel="mod-3" aria-selected="false" tabindex="-1">
+            <span class="tab-num">03</span>
+            <span>持股健檢與集中度分析</span>
+          </button>
+          <button type="button" class="module-tab" role="tab" id="tab-mod-4" data-panel="mod-4" aria-selected="false" tabindex="-1">
+            <span class="tab-num">04</span>
+            <span>期間持股差異與戰術分析</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="tab-panels">
+        <!-- MODULE 1: Fund Profile & Historical NAV -->
+        <section id="mod-1" class="tab-panel" role="tabpanel" aria-labelledby="tab-mod-1">
+          <div class="module-section">
       <div class="section-head">
         <div>
           <h2>01 基金基本資料與歷史淨值走勢</h2>
@@ -1080,10 +1195,12 @@
           </ul>
         </aside>
       </div>
-    </section>
+          </div>
+        </section>
 
-    <!-- MODULE 2: Asset Allocation & Futures Overview -->
-    <section id="mod-2" class="module-section">
+        <!-- MODULE 2: Asset Allocation & Futures Overview -->
+        <section id="mod-2" class="tab-panel" role="tabpanel" aria-labelledby="tab-mod-2" hidden="until-found">
+          <div class="module-section">
       <div class="section-head">
         <div>
           <h2>02 資產配置與期貨部位總覽</h2>
@@ -1145,10 +1262,12 @@
           </div>
         </div>
       </div>
-    </section>
+          </div>
+        </section>
 
-    <!-- MODULE 3: Holdings Health Check & Concentration -->
-    <section id="mod-3" class="module-section">
+        <!-- MODULE 3: Holdings Health Check & Concentration -->
+        <section id="mod-3" class="tab-panel" role="tabpanel" aria-labelledby="tab-mod-3" hidden="until-found">
+          <div class="module-section">
       <div class="section-head">
         <div>
           <h2>03 持股健檢與集中度分析</h2>
@@ -1250,10 +1369,12 @@
           </table>
         </div>
       </div>
-    </section>
+          </div>
+        </section>
 
-    <!-- MODULE 4: Cross-Period Holdings Diff & Tactical Analysis -->
-    <section id="mod-4" class="module-section">
+        <!-- MODULE 4: Cross-Period Holdings Diff & Tactical Analysis -->
+        <section id="mod-4" class="tab-panel" role="tabpanel" aria-labelledby="tab-mod-4" hidden="until-found">
+          <div class="module-section">
       <div class="section-head">
         <div>
           <h2>04 不同期間持股差異與戰術分析架構</h2>
@@ -1367,7 +1488,10 @@
           </div>
         </div>
       </div>
-    </section>
+          </div>
+        </section>
+      </div>
+    </div>
   </main>
 
   <footer class="site-footer">
@@ -1586,6 +1710,7 @@
       holdingsSheet: `每日持股明細`,
       endpointMode: `auto`,
       colorMode: `tw`,
+      activeTab: `mod-1`,
       activeDate: `2026/12/04`,
       navRangeDays: 0,
       showNavMA: true,
@@ -3219,6 +3344,9 @@
             if (saved.holdingsGid !== undefined) appState.holdingsGid = saved.holdingsGid;
             if (saved.holdingsSheet) appState.holdingsSheet = saved.holdingsSheet;
             if (saved.endpointMode) appState.endpointMode = saved.endpointMode;
+            if (saved.activeTab && [`mod-1`, `mod-2`, `mod-3`, `mod-4`].indexOf(saved.activeTab) !== -1) {
+              appState.activeTab = saved.activeTab;
+            }
             if (saved.colorMode === `tw` || saved.colorMode === `intl`) {
               appState.colorMode = saved.colorMode;
               document.documentElement.setAttribute(`data-color-mode`, appState.colorMode);
@@ -3242,12 +3370,175 @@
             holdingsGid: appState.holdingsGid,
             holdingsSheet: appState.holdingsSheet,
             endpointMode: appState.endpointMode,
+            activeTab: appState.activeTab,
             colorMode: appState.colorMode
           });
         }
       } catch (e) {
         /* Ignore */
       }
+    }
+
+    var DASHBOARD_TAB_IDS = [`mod-1`, `mod-2`, `mod-3`, `mod-4`];
+
+    function syncChartsInPanel(panelId) {
+      if (panelId === `mod-1`) {
+        if (!appState.charts.nav || appState.charts.nav.width === 0 || appState.charts.nav.height === 0) {
+          renderModule1Nav();
+        } else {
+          appState.charts.nav.resize();
+        }
+      } else if (panelId === `mod-2`) {
+        if (!appState.charts.asset || appState.charts.asset.width === 0 || appState.charts.asset.height === 0) {
+          renderModule2Assets();
+        } else {
+          appState.charts.asset.resize();
+        }
+      } else if (panelId === `mod-3`) {
+        var needsM3 = !appState.charts.top15 || !appState.charts.sector ||
+          appState.charts.top15.width === 0 || appState.charts.top15.height === 0 ||
+          appState.charts.sector.width === 0 || appState.charts.sector.height === 0;
+        if (needsM3) {
+          renderModule3Holdings();
+        } else {
+          appState.charts.top15.resize();
+          appState.charts.sector.resize();
+        }
+      } else if (panelId === `mod-4`) {
+        if (appState.charts.diff) {
+          if (appState.charts.diff.width === 0 || appState.charts.diff.height === 0) {
+            renderTacticalComparison();
+          } else {
+            appState.charts.diff.resize();
+          }
+        } else if (getAvailableDates().length >= 2) {
+          renderTacticalComparison();
+        }
+      }
+    }
+
+    function activateTab(panelId, options) {
+      var opts = options || {};
+      var targetId = DASHBOARD_TAB_IDS.indexOf(panelId) !== -1 ? panelId : `mod-1`;
+      appState.activeTab = targetId;
+
+      var tabs = document.querySelectorAll(`#module-tablist .module-tab`);
+      var selectedTab = null;
+      tabs.forEach(function(tab) {
+        var isSelected = tab.dataset.panel === targetId;
+        tab.setAttribute(`aria-selected`, isSelected ? `true` : `false`);
+        tab.setAttribute(`tabindex`, isSelected ? `0` : `-1`);
+        tab.toggleAttribute(`focusgroupstart`, isSelected);
+        if (isSelected) selectedTab = tab;
+      });
+
+      var panels = document.querySelectorAll(`#dashboard-tabs .tab-panel`);
+      panels.forEach(function(panel) {
+        if (panel.id === targetId) {
+          panel.removeAttribute(`hidden`);
+        } else {
+          panel.hidden = `until-found`;
+        }
+      });
+
+      if (selectedTab && typeof selectedTab.scrollIntoView === `function`) {
+        try {
+          selectedTab.scrollIntoView({ block: `nearest`, inline: `nearest`, container: `nearest` });
+        } catch (e) {
+          selectedTab.scrollIntoView({ block: `nearest`, inline: `nearest` });
+        }
+      }
+
+      if (!opts.skipHash && window.history && typeof window.history.replaceState === `function`) {
+        try {
+          window.history.replaceState(null, ``, `#` + targetId);
+        } catch (e) {
+          /* Ignore in restricted contexts */
+        }
+      }
+
+      if (!opts.skipSave) {
+        saveAppStateSafe();
+      }
+
+      requestAnimationFrame(function() {
+        syncChartsInPanel(targetId);
+      });
+    }
+
+    function initDashboardTabs() {
+      var tablist = document.getElementById(`module-tablist`);
+      var tabsRoot = document.getElementById(`dashboard-tabs`);
+      if (!tablist || !tabsRoot) return;
+
+      tablist.addEventListener(`click`, function(e) {
+        var btn = e.target.closest(`.module-tab`);
+        if (!btn || !btn.dataset.panel) return;
+        activateTab(btn.dataset.panel);
+      });
+
+      tablist.addEventListener(`keydown`, function(e) {
+        var tabs = Array.prototype.slice.call(tablist.querySelectorAll(`.module-tab`));
+        var current = e.target.closest(`.module-tab`);
+        var idx = tabs.indexOf(current);
+        if (idx === -1) return;
+
+        var nextIdx = -1;
+        if (e.key === `ArrowRight`) {
+          nextIdx = (idx + 1) % tabs.length;
+        } else if (e.key === `ArrowLeft`) {
+          nextIdx = (idx - 1 + tabs.length) % tabs.length;
+        } else if (e.key === `Home`) {
+          nextIdx = 0;
+        } else if (e.key === `End`) {
+          nextIdx = tabs.length - 1;
+        }
+
+        if (nextIdx !== -1) {
+          e.preventDefault();
+          var nextTab = tabs[nextIdx];
+          nextTab.focus();
+          activateTab(nextTab.dataset.panel);
+        }
+      });
+
+      tabsRoot.addEventListener(`beforematch`, function(e) {
+        var panel = e.target && e.target.closest ? e.target.closest(`.tab-panel`) : null;
+        if (panel && panel.id) {
+          activateTab(panel.id, { skipHash: true });
+        }
+      });
+
+      window.addEventListener(`hashchange`, function() {
+        var hashId = window.location.hash ? window.location.hash.slice(1) : ``;
+        if (DASHBOARD_TAB_IDS.indexOf(hashId) !== -1) {
+          activateTab(hashId, { skipHash: true });
+        }
+      });
+
+      if (typeof CSS !== `undefined` && typeof CSS.supports === `function` &&
+          !CSS.supports(`animation-timeline`, `scroll()`) && typeof IntersectionObserver === `function`) {
+        var firstTab = tablist.firstElementChild;
+        var lastTab = tablist.lastElementChild;
+        if (firstTab && lastTab) {
+          var fadeObserver = new IntersectionObserver(function(entries) {
+            entries.forEach(function(entry) {
+              if (entry.target === firstTab) {
+                tablist.classList.toggle(`more-start`, entry.intersectionRatio < 1);
+              }
+              if (entry.target === lastTab) {
+                tablist.classList.toggle(`more-end`, entry.intersectionRatio < 1);
+              }
+            });
+          }, { root: tablist, threshold: 1, rootMargin: `1px` });
+          fadeObserver.observe(firstTab);
+          fadeObserver.observe(lastTab);
+        }
+      }
+
+      var initialHash = window.location.hash ? window.location.hash.slice(1) : ``;
+      var initialTab = DASHBOARD_TAB_IDS.indexOf(initialHash) !== -1 ? initialHash : appState.activeTab;
+      activateTab(initialTab, { skipHash: !initialHash, skipSave: true });
     }
 
     function refreshAllViews() {
@@ -3257,6 +3548,9 @@
       renderModule2Assets();
       renderModule3Holdings();
       renderTacticalComparison();
+      requestAnimationFrame(function() {
+        syncChartsInPanel(appState.activeTab);
+      });
     }
 
     document.addEventListener(`DOMContentLoaded`, async function() {
@@ -3264,6 +3558,7 @@
       await loadAppStateSafe();
       syncSettingsInputs();
       refreshAllViews();
+      initDashboardTabs();
       if (window.lucide && typeof window.lucide.createIcons === `function`) {
         window.lucide.createIcons();
       }
