@@ -1,0 +1,3275 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW" data-color-mode="tw">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="artifact-type" content="dashboard">
+  <meta name="design-style" content="charter">
+  <title>00981A 主動統一台股增長 — 每日資產、期貨與持股戰術儀表板</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;600;700&family=Noto+Sans+TC:wght@400;500;600;700&family=Libre+Caslon+Text:ital,wght@0,400;0,700;1,400&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@1.43.0/dist/umd/lucide.min.js"></script>
+  <style>
+    :root {
+      color-scheme: light;
+
+      /* 1. Charter Style Tokens */
+      --background: #f7f4ec;
+      --surface-container-low: #fffdf8;
+      --surface-container: #ece5d4;
+      --surface-container-high: #e3dac4;
+
+      --on-surface: #1c1f26;
+      --on-surface-variant: #4f5360;
+
+      --outline: #b08d57;
+      --outline-variant: #d9cfb8;
+
+      --primary: #14213d;
+      --on-primary: #f7f4ec;
+      --primary-container: #e3e6ee;
+      --on-primary-container: #14213d;
+      --secondary: #2d5a4a;
+      --tertiary: #8a6a35;
+      --error: #9b2c2c;
+      --on-error: #f7f4ec;
+
+      --data-1: #14213d;
+      --data-2: #8a6a35;
+      --data-3: #2d5a4a;
+      --data-4: #5b7aa0;
+      --data-5: #9b2c2c;
+      --data-context: #c2bba9;
+
+      /* Non-Latin CJK paired with Charter typography */
+      --font-headline: 'Noto Serif TC', 'Libre Caslon Text', serif;
+      --font-body: 'Noto Sans TC', 'Inter', sans-serif;
+      --font-label: 'Noto Sans TC', 'IBM Plex Mono', 'Inter', sans-serif;
+      --font-mono: 'IBM Plex Mono', 'Noto Sans TC', monospace;
+
+      --rounded: 0.125rem;
+      --rounded-lg: 0.125rem;
+      --rounded-full: 0.125rem;
+
+      --brass-rule: 2px solid var(--outline);
+      --brass-rule-thick: 3px solid var(--outline);
+      --hairline: 1px solid var(--outline-variant);
+      --leaf-underline: 0 1px 0 var(--outline-variant);
+
+      /* 2. Semantic & Market Convention Tokens */
+      --positive: #2d5a4a;
+      --warning: #8a6a35;
+      --focus: #14213d;
+      --delta-up: #9b2c2c;
+      --delta-down: #2d5a4a;
+      --delta-up-bg: #f6e7e7;
+      --delta-down-bg: #e4efe9;
+      --neutral-bg: #ece5d4;
+      --title-muted: #d8d1c2;
+      --title-brass: #d4b886;
+      --navy-hover: #1d2f56;
+      --surface-tint: #f2ecde;
+
+      /* 3. Type Scale (Dashboard) */
+      --display-size: clamp(1.65rem, 1.35rem + 1.1vw, 2.25rem);
+      --headline-size: clamp(1.2rem, 1.05rem + 0.45vw, 1.45rem);
+      --subhead-size: clamp(1rem, 0.95rem + 0.25vw, 1.15rem);
+      --body-size: clamp(0.9375rem, 0.9rem + 0.12vw, 1rem);
+      --label-size: 0.75rem;
+
+      /* 4. Spacing Scale (4pt base) */
+      --space-xs: 0.25rem;
+      --space-sm: 0.5rem;
+      --space-md: 1rem;
+      --space-lg: 1.5rem;
+      --space-xl: 2.25rem;
+      --space-2xl: 3.5rem;
+
+      /* 5. Motion */
+      --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+      --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+      --dur-micro: 120ms;
+      --dur-short: 220ms;
+    }
+
+    html[data-color-mode="intl"] {
+      --delta-up: #2d5a4a;
+      --delta-down: #9b2c2c;
+      --delta-up-bg: #e4efe9;
+      --delta-down-bg: #f6e7e7;
+    }
+
+    /* Base Reset */
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      overflow-x: clip;
+      margin: 0;
+      padding: 0;
+      background-color: var(--background);
+      color: var(--on-surface);
+      font-family: var(--font-body);
+      font-size: var(--body-size);
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+    header { position: static !important; }
+    button, input, select, textarea {
+      font-family: inherit;
+      font-size: inherit;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--focus);
+      outline-offset: 2px;
+    }
+
+    /* Title Band (Charter Treatment #1 & #2) */
+    .title-band {
+      background-color: var(--primary);
+      color: var(--on-primary);
+      border-bottom: var(--brass-rule-thick);
+      padding: var(--space-xl) var(--space-lg) var(--space-lg);
+    }
+    .title-band-inner {
+      max-width: 1320px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+      gap: var(--space-lg);
+      align-items: end;
+    }
+    .title-kicker {
+      font-family: var(--font-mono);
+      font-size: var(--label-size);
+      color: var(--title-brass);
+      letter-spacing: 0.04em;
+      margin-bottom: var(--space-xs);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-sm);
+    }
+    .title-band h1 {
+      font-family: var(--font-headline);
+      font-weight: 400;
+      font-size: var(--display-size);
+      line-height: 1.15;
+      margin: 0 0 var(--space-xs) 0;
+      color: var(--on-primary);
+    }
+    .title-lede {
+      color: var(--title-muted);
+      margin: 0;
+      max-width: 62ch;
+      font-size: 0.9375rem;
+    }
+    .title-meta-row {
+      margin-top: var(--space-md);
+      padding-top: var(--space-sm);
+      border-top: 1px solid var(--outline);
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-sm) var(--space-lg);
+      font-size: 0.8125rem;
+      color: var(--title-muted);
+      font-variant-numeric: tabular-nums;
+    }
+    .title-meta-row strong {
+      color: var(--on-primary);
+      font-weight: 500;
+    }
+    .title-actions {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: var(--space-sm);
+    }
+    .title-btn-group {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: var(--space-sm);
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--space-xs);
+      min-height: 44px;
+      padding: 0 var(--space-md);
+      border-radius: var(--rounded);
+      font-weight: 500;
+      font-size: 0.875rem;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out);
+      white-space: nowrap;
+    }
+    .btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+    .btn-primary {
+      background-color: var(--primary);
+      color: var(--on-primary);
+      border-color: var(--outline);
+    }
+    .btn-primary:hover:not(:disabled) {
+      background-color: var(--navy-hover);
+    }
+    .btn-brass {
+      background-color: var(--outline);
+      color: var(--primary);
+      border-color: var(--outline);
+      font-weight: 600;
+    }
+    .btn-brass:hover:not(:disabled) {
+      background-color: var(--title-brass);
+    }
+    .btn-outline-light {
+      background-color: transparent;
+      color: var(--on-primary);
+      border-color: var(--outline);
+    }
+    .btn-outline-light:hover:not(:disabled) {
+      background-color: var(--navy-hover);
+    }
+    .btn-secondary {
+      background-color: var(--surface-container-low);
+      color: var(--primary);
+      border-color: var(--primary);
+    }
+    .btn-secondary:hover:not(:disabled) {
+      background-color: var(--primary-container);
+    }
+    .btn-ghost {
+      background-color: var(--surface-container);
+      color: var(--on-surface);
+      border-color: var(--outline-variant);
+    }
+    .btn-ghost:hover:not(:disabled) {
+      background-color: var(--surface-container-high);
+    }
+    .btn-sm {
+      min-height: 36px;
+      padding: 0 var(--space-sm);
+      font-size: 0.8125rem;
+    }
+
+    /* Status Tag (Squared Stamp per Charter) */
+    .stamp {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.2rem 0.55rem;
+      border-radius: var(--rounded);
+      font-family: var(--font-mono);
+      font-size: var(--label-size);
+      font-weight: 500;
+      border: 1px solid var(--outline);
+      background-color: transparent;
+      color: var(--tertiary);
+    }
+    .stamp-on-dark {
+      border-color: var(--title-brass);
+      color: var(--title-brass);
+    }
+    .stamp-success {
+      border-color: var(--secondary);
+      color: var(--secondary);
+      background-color: var(--delta-down-bg);
+    }
+    .stamp-error {
+      border-color: var(--error);
+      color: var(--error);
+      background-color: var(--delta-up-bg);
+    }
+    .stamp-up {
+      border-color: var(--delta-up);
+      color: var(--delta-up);
+      background-color: var(--delta-up-bg);
+    }
+    .stamp-down {
+      border-color: var(--delta-down);
+      color: var(--delta-down);
+      background-color: var(--delta-down-bg);
+    }
+
+    /* Main Page Grid */
+    .page-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-xl);
+      padding: var(--space-lg);
+      max-width: 1320px;
+      margin: 0 auto;
+    }
+    .page-grid * { min-width: 0; }
+
+    /* Sync Bar & Settings Panel */
+    .sync-panel {
+      background-color: var(--surface-container-low);
+      border-top: var(--brass-rule);
+      border-bottom: var(--hairline);
+      padding: var(--space-md) var(--space-lg);
+    }
+    .sync-bar-top {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: end;
+      gap: var(--space-md);
+    }
+    .sync-source-info {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+    }
+    .sync-source-line {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-sm);
+      font-size: 0.875rem;
+    }
+    .mono-code {
+      font-family: var(--font-mono);
+      font-size: 0.8125rem;
+      background-color: var(--surface-container);
+      padding: 0.15rem 0.45rem;
+      border-radius: var(--rounded);
+      border: var(--hairline);
+      word-break: break-all;
+    }
+    .sync-controls-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: end;
+      gap: var(--space-sm);
+    }
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+    }
+    .field-label {
+      font-size: var(--label-size);
+      font-weight: 600;
+      color: var(--on-surface-variant);
+      letter-spacing: 0.02em;
+    }
+    .input-ctrl, .select-ctrl {
+      min-height: 44px;
+      padding: 0 var(--space-sm);
+      background-color: var(--surface-container-low);
+      border: 1px solid var(--outline-variant);
+      border-radius: var(--rounded);
+      color: var(--on-surface);
+      font-size: 0.875rem;
+      font-variant-numeric: tabular-nums;
+    }
+    .select-ctrl {
+      padding-right: var(--space-lg);
+    }
+    .input-ctrl:focus, .select-ctrl:focus {
+      border-color: var(--primary);
+      outline: 2px solid var(--focus);
+      outline-offset: 1px;
+    }
+
+    .sync-settings-drawer {
+      margin-top: var(--space-md);
+      padding-top: var(--space-md);
+      border-top: var(--hairline);
+      display: none;
+    }
+    .sync-settings-drawer.is-open {
+      display: block;
+    }
+    .settings-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+      gap: var(--space-md);
+      align-items: end;
+    }
+    .sync-alert {
+      margin-top: var(--space-md);
+      padding: var(--space-md);
+      background-color: var(--surface-tint);
+      border-left: 3px solid var(--tertiary);
+      font-size: 0.875rem;
+      display: none;
+    }
+    .sync-alert.is-visible {
+      display: block;
+    }
+    .sync-alert.is-error {
+      border-left-color: var(--error);
+      background-color: var(--delta-up-bg);
+    }
+    .sync-alert ul {
+      margin: var(--space-xs) 0 0 0;
+      padding-left: var(--space-lg);
+    }
+
+    /* Section Nav Strip */
+    .section-nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-xs) var(--space-lg);
+      border-bottom: var(--hairline);
+      padding-bottom: var(--space-sm);
+    }
+    .section-nav a {
+      text-decoration: none;
+      color: var(--on-surface-variant);
+      font-weight: 500;
+      font-size: 0.875rem;
+      padding: var(--space-xs) 0;
+      border-bottom: 2px solid transparent;
+      transition: color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out);
+    }
+    .section-nav a:hover, .section-nav a:focus-visible {
+      color: var(--primary);
+      border-bottom-color: var(--outline);
+    }
+
+    /* KPI Row (Charter Treatment #3 & #4) */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+      gap: var(--space-md);
+    }
+    .figure-card {
+      background-color: var(--surface-container-low);
+      border-top: var(--brass-rule);
+      box-shadow: var(--leaf-underline);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-md);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      container-type: inline-size;
+    }
+    .figure-label {
+      font-size: var(--label-size);
+      font-weight: 600;
+      color: var(--on-surface-variant);
+      margin-bottom: var(--space-xs);
+    }
+    .figure-value {
+      font-family: var(--font-headline);
+      font-weight: 400;
+      font-size: clamp(1.45rem, 1.25rem + 0.65vw, 1.85rem);
+      line-height: 1.15;
+      font-variant-numeric: tabular-nums lining-nums;
+      color: var(--on-surface);
+    }
+    .figure-sub {
+      margin-top: var(--space-xs);
+      font-size: 0.8125rem;
+      color: var(--on-surface-variant);
+      font-variant-numeric: tabular-nums;
+    }
+    .delta-up { color: var(--delta-up); font-weight: 600; }
+    .delta-down { color: var(--delta-down); font-weight: 600; }
+    .delta-neutral { color: var(--tertiary); font-weight: 600; }
+
+    /* Section Headings (Charter Treatment #5) */
+    .module-section {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-md);
+    }
+    .section-head {
+      border-top: var(--brass-rule);
+      border-bottom: var(--hairline);
+      padding: var(--space-md) 0 var(--space-sm) 0;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: end;
+      gap: var(--space-sm);
+    }
+    .section-head h2 {
+      font-family: var(--font-headline);
+      font-weight: 400;
+      font-size: var(--headline-size);
+      line-height: 1.2;
+      margin: 0;
+      color: var(--primary);
+    }
+    .section-subtitle {
+      margin: var(--space-xs) 0 0 0;
+      font-size: 0.875rem;
+      color: var(--on-surface-variant);
+    }
+
+    /* Asymmetric Layout Panels */
+    .split-8-4 {
+      display: grid;
+      grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr);
+      gap: var(--space-lg);
+      align-items: start;
+    }
+    .split-6-6 {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: var(--space-lg);
+      align-items: start;
+    }
+    .split-7-5 {
+      display: grid;
+      grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+      gap: var(--space-lg);
+      align-items: start;
+    }
+
+    .leaf-panel {
+      background-color: var(--surface-container-low);
+      border-top: var(--brass-rule);
+      box-shadow: var(--leaf-underline);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-md) var(--space-lg);
+    }
+    .panel-title-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: var(--space-sm);
+      margin-bottom: var(--space-md);
+      padding-bottom: var(--space-xs);
+      border-bottom: var(--hairline);
+    }
+    .panel-title {
+      font-family: var(--font-headline);
+      font-weight: 700;
+      font-size: var(--subhead-size);
+      margin: 0;
+      color: var(--on-surface);
+    }
+
+    /* Controls & Filter Pills */
+    .pill-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-xs);
+    }
+    .filter-tab {
+      min-height: 36px;
+      padding: 0 var(--space-sm);
+      border-radius: var(--rounded);
+      border: 1px solid var(--outline-variant);
+      background-color: var(--surface-container-low);
+      color: var(--on-surface-variant);
+      font-size: 0.8125rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out);
+    }
+    .filter-tab:hover {
+      background-color: var(--surface-container);
+      color: var(--on-surface);
+    }
+    .filter-tab.is-active {
+      background-color: var(--primary);
+      color: var(--on-primary);
+      border-color: var(--primary);
+    }
+
+    /* Chart Container with Explicit min-height */
+    .chart-box {
+      position: relative;
+      width: 100%;
+      min-height: 340px;
+      height: 340px;
+    }
+    .chart-box-sm {
+      position: relative;
+      width: 100%;
+      min-height: 290px;
+      height: 290px;
+    }
+
+    /* Sub-stats strip inside panels */
+    .mini-stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr));
+      gap: var(--space-sm);
+      margin-bottom: var(--space-md);
+      padding: var(--space-sm) var(--space-md);
+      background-color: var(--surface-tint);
+      border: var(--hairline);
+    }
+    .mini-stat-label {
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+    }
+    .mini-stat-val {
+      font-family: var(--font-mono);
+      font-weight: 600;
+      font-size: 0.9375rem;
+      font-variant-numeric: tabular-nums;
+      margin-top: 0.1rem;
+    }
+
+    /* Tables (Charter style: no vertical lines, header band, tabular figures) */
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      max-height: 440px;
+      overflow-y: auto;
+      border-bottom: var(--hairline);
+    }
+    .table-wrap-tall {
+      max-height: 540px;
+    }
+    table.data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.875rem;
+      font-variant-numeric: tabular-nums;
+    }
+    table.data-table thead th {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      background-color: var(--surface-container-high);
+      color: var(--on-surface);
+      font-size: var(--label-size);
+      font-weight: 600;
+      text-align: left;
+      padding: 0.65rem 0.75rem;
+      border-bottom: var(--brass-rule);
+      white-space: nowrap;
+    }
+    table.data-table thead th.num,
+    table.data-table tbody td.num,
+    table.data-table tfoot td.num {
+      text-align: right;
+      font-family: var(--font-mono);
+    }
+    table.data-table thead th.sortable {
+      cursor: pointer;
+      user-select: none;
+    }
+    table.data-table thead th.sortable:hover {
+      background-color: var(--surface-container);
+    }
+    table.data-table tbody td {
+      padding: 0.55rem 0.75rem;
+      border-bottom: var(--hairline);
+      vertical-align: middle;
+    }
+    table.data-table tbody tr:hover {
+      background-color: var(--surface-tint);
+    }
+    table.data-table tfoot td {
+      padding: 0.65rem 0.75rem;
+      border-top: var(--brass-rule);
+      font-weight: 600;
+      background-color: var(--surface-container);
+    }
+
+    /* Weight bar inside table */
+    .weight-cell {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: var(--space-sm);
+    }
+    .weight-bar-track {
+      width: 68px;
+      height: 6px;
+      background-color: var(--surface-container);
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+    .weight-bar-fill {
+      height: 100%;
+      background-color: var(--data-1);
+    }
+
+    /* Key-value info list (Fund Profile) */
+    .kv-list {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    .kv-list li {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: var(--space-md);
+      padding: 0.5rem 0;
+      border-bottom: var(--hairline);
+      font-size: 0.875rem;
+    }
+    .kv-list li:last-child { border-bottom: none; }
+    .kv-k {
+      color: var(--on-surface-variant);
+      flex-shrink: 0;
+    }
+    .kv-v {
+      text-align: right;
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .pillar-list {
+      margin: var(--space-sm) 0 0 0;
+      padding: 0;
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+    }
+    .pillar-list li {
+      padding: var(--space-sm);
+      background-color: var(--surface-tint);
+      border-left: 2px solid var(--outline);
+      font-size: 0.8125rem;
+    }
+    .pillar-list strong {
+      color: var(--primary);
+    }
+
+    /* Concentration & Tier Summary Cards */
+    .tier-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+      gap: var(--space-md);
+    }
+
+    /* Tactical Comparison Module */
+    .tactical-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: end;
+      gap: var(--space-md);
+      padding: var(--space-md);
+      background-color: var(--surface-container-low);
+      border-top: var(--brass-rule);
+      box-shadow: var(--leaf-underline);
+    }
+    .empty-state-box {
+      padding: var(--space-lg);
+      background-color: var(--surface-tint);
+      border: var(--hairline);
+      border-left: 3px solid var(--outline);
+    }
+    .empty-state-box h3 {
+      font-family: var(--font-headline);
+      font-weight: 700;
+      font-size: var(--subhead-size);
+      margin: 0 0 var(--space-xs) 0;
+      color: var(--primary);
+    }
+    .empty-state-box p {
+      margin: 0 0 var(--space-sm) 0;
+      max-width: 72ch;
+      font-size: 0.9rem;
+    }
+
+    /* Footer */
+    .site-footer {
+      max-width: 1320px;
+      margin: var(--space-lg) auto var(--space-xl);
+      padding: var(--space-md) var(--space-lg) 0;
+      border-top: var(--brass-rule);
+      font-size: 0.8125rem;
+      color: var(--on-surface-variant);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+    }
+
+    /* Responsive Breakpoints */
+    @media (max-width: 960px) {
+      .title-band-inner,
+      .split-8-4,
+      .split-6-6,
+      .split-7-5 {
+        grid-template-columns: 1fr;
+      }
+      .title-actions {
+        align-items: flex-start;
+      }
+      .title-btn-group {
+        justify-content: flex-start;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .title-band {
+        padding: var(--space-lg) var(--space-md);
+      }
+      .page-grid {
+        padding: var(--space-md);
+        gap: var(--space-lg);
+      }
+      .leaf-panel {
+        padding: var(--space-md);
+      }
+      .chart-box, .chart-box-sm {
+        min-height: 260px;
+        height: 260px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="title-band">
+    <div class="title-band-inner">
+      <div>
+        <div class="title-kicker">
+          <span class="stamp stamp-on-dark">00981A</span>
+          <span>主動式台股 ETF 每日資產與持股戰術追蹤</span>
+        </div>
+        <h1>主動統一台股增長</h1>
+        <p class="title-lede">
+          統一台股增長主動式 ETF 基金（基金之配息來源可能為收益平準金）— 即時串接雲端追蹤試算表，整合淨值動能、期現貨曝險、成分股集中度與跨期持股加減碼剖析。
+        </p>
+        <div class="title-meta-row">
+          <span>基準日期：<strong id="hdr-ref-date">2026/12/04</strong></span>
+          <span>經理人：<strong>陳釧瑤</strong></span>
+          <span>保管銀行：<strong>彰化商業銀行</strong></span>
+          <span>風險等級：<strong>RR4</strong></span>
+          <span>成分股：<strong id="hdr-stock-count">51 檔</strong></span>
+        </div>
+      </div>
+      <div class="title-actions">
+        <span id="sync-status-badge" class="stamp stamp-on-dark">離線預覽基準 (2026/12/04)</span>
+        <div class="title-btn-group">
+          <button type="button" class="btn btn-brass" id="btn-sync-cloud" onclick="syncCloudData()">
+            <i data-lucide="refresh-cw" aria-hidden="true" style="width:16px;height:16px;"></i>
+            <span>同步雲端資料</span>
+          </button>
+          <button type="button" class="btn btn-outline-light" id="btn-toggle-settings" onclick="toggleSyncSettings()">
+            <i data-lucide="sliders-horizontal" aria-hidden="true" style="width:16px;height:16px;"></i>
+            <span>分頁與連線設定</span>
+          </button>
+          <button type="button" class="btn btn-outline-light" id="btn-color-mode" onclick="toggleColorConvention()">
+            <span id="color-mode-label">配色：台股紅漲綠跌</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="page-grid">
+    <!-- Cloud Binding & Date Selector Panel -->
+    <section class="sync-panel" aria-label="雲端資料同步與日期切換">
+      <div class="sync-bar-top">
+        <div class="sync-source-info">
+          <div class="sync-source-line">
+            <span class="field-label">預設綁定 Google Sheet ID：</span>
+            <span class="mono-code" id="display-sheet-id">1xDsI_9e1xNMtLEzci_PPQRMpc2BGZTc9nm1fcD11QcY</span>
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-copy-link" onclick="copyShareLink()">複製分享連結</button>
+            <span id="copy-feedback" class="field-label" aria-live="polite"></span>
+          </div>
+          <div class="sync-source-line">
+            <span class="field-label">最後同步與資料狀態：</span>
+            <span id="sync-detail-text">載入 2026/12/04 離線基準資料；等待雲端同步…</span>
+          </div>
+        </div>
+        <div class="sync-controls-row">
+          <div class="field-group">
+            <label class="field-label" for="select-active-date">檢視基準日期</label>
+            <select id="select-active-date" class="select-ctrl" onchange="onActiveDateChange(this.value)">
+              <option value="2026/12/04">2026/12/04</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Collapsible Settings Drawer -->
+      <div id="sync-settings-drawer" class="sync-settings-drawer">
+        <div class="settings-grid">
+          <div class="field-group">
+            <label class="field-label" for="input-sheet-id">Google Sheet ID</label>
+            <input type="text" id="input-sheet-id" class="input-ctrl" value="1xDsI_9e1xNMtLEzci_PPQRMpc2BGZTc9nm1fcD11QcY">
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="input-overview-gid">資產總覽分頁 GID（留空則用分頁名稱）</label>
+            <input type="text" id="input-overview-gid" class="input-ctrl" value="0">
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="input-overview-sheet">資產總覽分頁名稱</label>
+            <input type="text" id="input-overview-sheet" class="input-ctrl" value="每日資產與期貨總覽">
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="input-holdings-gid">持股明細分頁 GID（選填）</label>
+            <input type="text" id="input-holdings-gid" class="input-ctrl" value="">
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="input-holdings-sheet">持股明細分頁名稱</label>
+            <input type="text" id="input-holdings-sheet" class="input-ctrl" value="每日持股明細">
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="select-endpoint-mode">CSV 端點擷取策略</label>
+            <select id="select-endpoint-mode" class="select-ctrl">
+              <option value="auto">自動（gviz 優先，export 備援）</option>
+              <option value="gviz">僅使用 gviz/tq?tqx=out:csv</option>
+              <option value="export">僅使用 export?format=csv</option>
+            </select>
+          </div>
+        </div>
+        <div class="sync-controls-row" style="margin-top: var(--space-md);">
+          <button type="button" class="btn btn-primary btn-sm" onclick="applySettingsAndSync()">套用設定並同步</button>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="resetDefaultSheetSettings()">恢復預設綁定</button>
+          <div class="field-group">
+            <label class="field-label" for="file-local-csv">或匯入本機 CSV（自動辨識總覽／持股明細）</label>
+            <input type="file" id="file-local-csv" accept=".csv,text/csv" class="input-ctrl" style="padding-top: 0.45rem;" onchange="handleLocalCsvUpload(this)">
+          </div>
+        </div>
+      </div>
+
+      <!-- Permission / Error Alert Banner -->
+      <div id="sync-alert-box" class="sync-alert" role="status" aria-live="polite">
+        <strong id="sync-alert-title">雲端同步提示</strong>
+        <p id="sync-alert-msg" style="margin: var(--space-xs) 0 0 0;"></p>
+        <ul id="sync-alert-steps">
+          <li>請開啟 Google Sheet，點擊右上角「共用」，將一般存取權設定為「<strong>知道連結的使用者</strong>」均可「<strong>檢視</strong>」。</li>
+          <li>或點擊「檔案 → 分享 → <strong>發布到網路</strong>」，選擇整份文件或指定工作表以「逗號分隔值 (.csv)」格式發布。</li>
+          <li>若試算表有多個分頁，請展開上方「分頁與連線設定」，確認「資產總覽」與「持股明細」的 GID 或分頁名稱是否相符。</li>
+          <li>目前畫面已自動保留 <strong>2026/12/04</strong> 離線預覽基準資料，所有分析與圖表仍可完整操作。</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- Module Quick Navigation -->
+    <nav class="section-nav" aria-label="儀表板模組導覽">
+      <a href="#mod-1">01 基金基本資料與淨值走勢</a>
+      <a href="#mod-2">02 資產配置與期貨部位總覽</a>
+      <a href="#mod-3">03 持股健檢與集中度分析</a>
+      <a href="#mod-4">04 期間持股差異與戰術分析</a>
+    </nav>
+
+    <!-- Headline KPI Cards -->
+    <section class="kpi-grid" aria-label="核心指標總覽">
+      <article class="figure-card">
+        <div class="figure-label">每單位淨值 (NAV)</div>
+        <div class="figure-value" id="kpi-nav">23.24</div>
+        <div class="figure-sub" id="kpi-nav-delta"><span class="delta-down">-0.91 (-3.77%)</span> · NTD / 單位</div>
+      </article>
+      <article class="figure-card">
+        <div class="figure-label">基金淨資產規模 (AUM)</div>
+        <div class="figure-value" id="kpi-aum">2,869.04 億</div>
+        <div class="figure-sub" id="kpi-units">流通單位：12,346,709 千單位</div>
+      </article>
+      <article class="figure-card">
+        <div class="figure-label">股票投資部位</div>
+        <div class="figure-value" id="kpi-stock-weight">93.70%</div>
+        <div class="figure-sub" id="kpi-stock-amt">2,688.18 億元 · 51 檔成分股</div>
+      </article>
+      <article class="figure-card">
+        <div class="figure-label">台指期貨多頭曝險</div>
+        <div class="figure-value" id="kpi-futures-weight">4.35%</div>
+        <div class="figure-sub" id="kpi-futures-detail">TX 1,533 口 · 總市場曝險 98.05%</div>
+      </article>
+      <article class="figure-card">
+        <div class="figure-label">現金與約當流動水位</div>
+        <div class="figure-value" id="kpi-cash-weight">4.00%</div>
+        <div class="figure-sub" id="kpi-cash-detail">現金 114.87 億 · 附買回債 67.64 億</div>
+      </article>
+    </section>
+
+    <!-- MODULE 1: Fund Profile & Historical NAV -->
+    <section id="mod-1" class="module-section">
+      <div class="section-head">
+        <div>
+          <h2>01 基金基本資料與歷史淨值走勢</h2>
+          <p class="section-subtitle">追蹤近期淨值波動、回撤幅度與反彈動能，並依據當前基金規模即時試算有效經理費與保管費率。</p>
+        </div>
+        <div class="pill-row">
+          <button type="button" class="filter-tab" onclick="setNavRange(10, this)">近 10 日</button>
+          <button type="button" class="filter-tab" onclick="setNavRange(22, this)">近 1 個月</button>
+          <button type="button" class="filter-tab is-active" onclick="setNavRange(0, this)">全部區間 (50 日)</button>
+          <button type="button" class="filter-tab is-active" id="btn-toggle-ma" onclick="toggleNavMA(this)">顯示 MA5 / MA20</button>
+        </div>
+      </div>
+
+      <div class="split-8-4">
+        <div class="leaf-panel">
+          <div class="panel-title-row">
+            <h3 class="panel-title">單位淨值歷史走勢圖（NTD，未還原息值）</h3>
+            <span class="stamp" id="nav-window-badge">2026/09/21 – 2026/12/04</span>
+          </div>
+          <div class="mini-stats-grid" id="nav-stats-strip">
+            <div>
+              <div class="mini-stat-label">區間最高淨值</div>
+              <div class="mini-stat-val" id="stat-nav-high">—</div>
+            </div>
+            <div>
+              <div class="mini-stat-label">區間最低淨值</div>
+              <div class="mini-stat-val" id="stat-nav-low">—</div>
+            </div>
+            <div>
+              <div class="mini-stat-label">區間最大回撤 (MDD)</div>
+              <div class="mini-stat-val" id="stat-nav-mdd">—</div>
+            </div>
+            <div>
+              <div class="mini-stat-label">低點以來反彈 / 區間報酬</div>
+              <div class="mini-stat-val" id="stat-nav-rebound">—</div>
+            </div>
+          </div>
+          <div class="chart-box">
+            <canvas id="chart-nav"></canvas>
+          </div>
+          <div class="table-wrap" style="margin-top: var(--space-md); max-height: 260px;">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>交易日期</th>
+                  <th class="num">基金淨值 (NTD)</th>
+                  <th class="num">日漲跌</th>
+                  <th class="num">日漲跌幅</th>
+                  <th class="num">5 日均線</th>
+                </tr>
+              </thead>
+              <tbody id="tbody-nav-history"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <aside class="leaf-panel">
+          <div class="panel-title-row">
+            <h3 class="panel-title">基金檔案與費用結構</h3>
+            <span class="stamp">主動式 ETF</span>
+          </div>
+          <ul class="kv-list">
+            <li><span class="kv-k">證券代號 / 簡稱</span><span class="kv-v">00981A 主動統一台股增長</span></li>
+            <li><span class="kv-k">成立 / 掛牌日期</span><span class="kv-v">2025/05/15 · 2025/05/27</span></li>
+            <li><span class="kv-k">基金經理人</span><span class="kv-v">陳釧瑤（中央產經碩士）</span></li>
+            <li><span class="kv-k">保管銀行</span><span class="kv-v">彰化商業銀行</span></li>
+            <li><span class="kv-k">績效指標</span><span class="kv-v">發行量加權股價報酬指數</span></li>
+            <li><span class="kv-k">指數追蹤方式</span><span class="kv-v">主動選股，無追蹤複製特定指數</span></li>
+            <li><span class="kv-k">收益分配</span><span class="kv-v">季配息（3/6/9/12月除息，含平準金）</span></li>
+            <li><span class="kv-k">經理費級距</span><span class="kv-v">≤200億 1.2% · 逾200億 1.0%</span></li>
+            <li><span class="kv-k">當前加權經理費率</span><span class="kv-v" id="profile-eff-mgmt-fee">1.014% / 年</span></li>
+            <li><span class="kv-k">當前加權保管費率</span><span class="kv-v" id="profile-eff-cust-fee">0.101% / 年</span></li>
+            <li><span class="kv-k">交易與稅負</span><span class="kv-v">1,000 單位 · 漲跌 10% · 證交稅 0.1%</span></li>
+          </ul>
+          <ul class="pillar-list">
+            <li><strong>1. 大型權值：</strong>聚焦市值前 300 大優質企業，構築投資護城河。</li>
+            <li><strong>2. 著重創新：</strong>重視成長性與獲利力，遴選創新技術領先群。</li>
+            <li><strong>3. 動態布局：</strong>即時監測市場變化，靈活調整現貨與台指期貨曝險。</li>
+          </ul>
+        </aside>
+      </div>
+    </section>
+
+    <!-- MODULE 2: Asset Allocation & Futures Overview -->
+    <section id="mod-2" class="module-section">
+      <div class="section-head">
+        <div>
+          <h2>02 資產配置與期貨部位總覽</h2>
+          <p class="section-subtitle">拆解股票現貨、現金、附買回債券、應收付證券款與台指期貨名目本金，檢視實際多頭總曝險與槓桿緩衝。</p>
+        </div>
+        <div class="pill-row">
+          <button type="button" class="filter-tab is-active" onclick="setAssetChartMode('composition', this)">淨資產項目占比</button>
+          <button type="button" class="filter-tab" onclick="setAssetChartMode('exposure', this)">現貨＋期貨市場曝險</button>
+        </div>
+      </div>
+
+      <div class="split-6-6">
+        <div class="leaf-panel">
+          <div class="panel-title-row">
+            <h3 class="panel-title" id="asset-chart-title">資產結構分布圖（占淨資產比例 %）</h3>
+            <span class="stamp" id="asset-date-badge">2026/12/04</span>
+          </div>
+          <div class="chart-box-sm">
+            <canvas id="chart-asset"></canvas>
+          </div>
+          <div class="mini-stats-grid" style="margin-top: var(--space-md); margin-bottom: 0;">
+            <div>
+              <div class="mini-stat-label">現貨＋期貨總曝險</div>
+              <div class="mini-stat-val" id="stat-total-exposure">98.05%</div>
+            </div>
+            <div>
+              <div class="mini-stat-label">現金＋附買回債券</div>
+              <div class="mini-stat-val" id="stat-liquid-buffer">6.36% (182.51 億)</div>
+            </div>
+            <div>
+              <div class="mini-stat-label">期貨隱含單口價值</div>
+              <div class="mini-stat-val" id="stat-futures-unit-val">813.64 萬 / 口</div>
+            </div>
+            <div>
+              <div class="mini-stat-label">期貨名目 / 保證金倍數</div>
+              <div class="mini-stat-val" id="stat-futures-leverage">1.58x</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="leaf-panel">
+          <div class="panel-title-row">
+            <h3 class="panel-title">每日資產與期貨部位明細帳</h3>
+            <span class="stamp" id="futures-contract-badge">TX 2026/12</span>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>資產 / 衍生性商品項目</th>
+                  <th class="num">金額（NTD 元）</th>
+                  <th class="num">換算（億元）</th>
+                  <th class="num">占淨資產 (%)</th>
+                </tr>
+              </thead>
+              <tbody id="tbody-asset-ledger"></tbody>
+              <tfoot id="tfoot-asset-ledger"></tfoot>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MODULE 3: Holdings Health Check & Concentration -->
+    <section id="mod-3" class="module-section">
+      <div class="section-head">
+        <div>
+          <h2>03 持股健檢與集中度分析</h2>
+          <p class="section-subtitle">剖析前五大／前十大集中度、赫芬達爾集中指數 (HHI)、產業聚落配置，以及極小留底觀察名單。</p>
+        </div>
+      </div>
+
+      <div class="tier-grid">
+        <article class="figure-card">
+          <div class="figure-label">第一大持股權重 (Top 1)</div>
+          <div class="figure-value" id="conc-top1">15.92%</div>
+          <div class="figure-sub" id="conc-top1-name">2330 台積電 · 20,216 張</div>
+        </article>
+        <article class="figure-card">
+          <div class="figure-label">前五大集中度 (CR5)</div>
+          <div class="figure-value" id="conc-top5">46.61%</div>
+          <div class="figure-sub" id="conc-top5-sub">占整體股票部位約 49.74%</div>
+        </article>
+        <article class="figure-card">
+          <div class="figure-label">前十大集中度 (CR10)</div>
+          <div class="figure-value" id="conc-top10">69.47%</div>
+          <div class="figure-sub" id="conc-hhi">股票 HHI 指數：589（中度集中）</div>
+        </article>
+        <article class="figure-card">
+          <div class="figure-label">部位分層與留底觀察倉</div>
+          <div class="figure-value" id="conc-tiers">11 / 11 / 20 / 9</div>
+          <div class="figure-sub">重倉(≥3%) / 衛星 / 靈活 / 0%觀察(≤5張)</div>
+        </article>
+      </div>
+
+      <div class="split-7-5">
+        <div class="leaf-panel">
+          <div class="panel-title-row">
+            <h3 class="panel-title">前 15 大成分股權重與累積集中曲線</h3>
+            <span class="stamp">Pareto 累積分布</span>
+          </div>
+          <div class="chart-box">
+            <canvas id="chart-top15"></canvas>
+          </div>
+        </div>
+
+        <div class="leaf-panel">
+          <div class="panel-title-row">
+            <h3 class="panel-title">產業與題材聚落權重分布</h3>
+            <span class="stamp">點擊篩選下方明細</span>
+          </div>
+          <div class="chart-box">
+            <canvas id="chart-sector"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div class="leaf-panel">
+        <div class="panel-title-row">
+          <div>
+            <h3 class="panel-title">成分股完整明細表（含推算持有市值）</h3>
+            <span class="field-label">註：推算持有市值 = 當日基金淨資產 × 個股權重；點擊欄位標題可排序</span>
+          </div>
+          <span class="stamp" id="holdings-count-badge">顯示 51 / 51 檔</span>
+        </div>
+
+        <div class="sync-bar-top" style="margin-bottom: var(--space-md);">
+          <div class="pill-row" id="tier-filter-pills">
+            <button type="button" class="filter-tab is-active" onclick="setTierFilter('all', this)">全部成分股</button>
+            <button type="button" class="filter-tab" onclick="setTierFilter('core', this)">核心重倉 (≥3%)</button>
+            <button type="button" class="filter-tab" onclick="setTierFilter('satellite', this)">中堅衛星 (0.5%–3%)</button>
+            <button type="button" class="filter-tab" onclick="setTierFilter('flex', this)">靈活配置 (&lt;0.5%)</button>
+            <button type="button" class="filter-tab" onclick="setTierFilter('watch', this)">留底觀察 (0% / ≤5張)</button>
+          </div>
+          <div class="sync-controls-row">
+            <div class="field-group">
+              <label class="field-label" for="select-sector-filter">產業聚落篩選</label>
+              <select id="select-sector-filter" class="select-ctrl" onchange="setSectorFilter(this.value)">
+                <option value="all">全部產業聚落</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="input-holding-search">搜尋代號或名稱</label>
+              <input type="search" id="input-holding-search" class="input-ctrl" placeholder="例如：2330 或 台積電" oninput="setHoldingSearch(this.value)">
+            </div>
+          </div>
+        </div>
+
+        <div class="table-wrap table-wrap-tall">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th class="sortable" onclick="sortHoldings('rank')">排序</th>
+                <th class="sortable" onclick="sortHoldings('code')">股票代號</th>
+                <th class="sortable" onclick="sortHoldings('name')">股票名稱</th>
+                <th class="sortable" onclick="sortHoldings('sector')">產業聚落</th>
+                <th class="num sortable" onclick="sortHoldings('shares')">持有股數</th>
+                <th class="num sortable" onclick="sortHoldings('lots')">換算張數</th>
+                <th class="num sortable" onclick="sortHoldings('estValue')">推算市值 (億)</th>
+                <th class="num sortable" onclick="sortHoldings('weight')">權重 (%) ↓</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-holdings"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- MODULE 4: Cross-Period Holdings Diff & Tactical Analysis -->
+    <section id="mod-4" class="module-section">
+      <div class="section-head">
+        <div>
+          <h2>04 不同期間持股差異與戰術分析架構</h2>
+          <p class="section-subtitle">比較任兩個基準日之間的持股加減碼、新進建倉、全數清倉，以及台指期貨口數與現金水位的戰術消長。</p>
+        </div>
+      </div>
+
+      <div class="tactical-controls">
+        <div class="field-group">
+          <label class="field-label" for="select-compare-a">期初基準日 (Base Date A)</label>
+          <select id="select-compare-a" class="select-ctrl" onchange="renderTacticalComparison()"></select>
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="select-compare-b">期末基準日 (Target Date B)</label>
+          <select id="select-compare-b" class="select-ctrl" onchange="renderTacticalComparison()"></select>
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="file-compare-csv">或匯入另一日持股 CSV 進行對比</label>
+          <input type="file" id="file-compare-csv" accept=".csv,text/csv" class="input-ctrl" style="padding-top: 0.45rem;" onchange="handleLocalCsvUpload(this)">
+        </div>
+        <div class="pill-row" style="margin-left: auto;">
+          <button type="button" class="filter-tab is-active" onclick="setDiffFilter('all', this)">全部變動</button>
+          <button type="button" class="filter-tab" onclick="setDiffFilter('new', this)">新進建倉</button>
+          <button type="button" class="filter-tab" onclick="setDiffFilter('exit', this)">全數清倉</button>
+          <button type="button" class="filter-tab" onclick="setDiffFilter('add', this)">加碼增持</button>
+          <button type="button" class="filter-tab" onclick="setDiffFilter('trim', this)">減碼調節</button>
+        </div>
+      </div>
+
+      <div id="tactical-single-date-notice" class="empty-state-box">
+        <h3>跨期戰術比對引擎就緒中（目前僅載入單一基準日：<span id="single-date-label">2026/12/04</span>）</h3>
+        <p>
+          當綁定的 Google Sheet 累積兩日以上之「每日資產與期貨總覽」及「每日持股明細」資料（透過「基準日期」欄位區分），或您於上方匯入第二份歷史 CSV 檔案後，本區將自動解鎖兩期間的完整戰術剖析：包含新進／清倉標的、股數增減幅度、期貨口數增減與現金水位調度。
+        </p>
+        <div class="mini-stats-grid" style="margin-bottom: 0;">
+          <div>
+            <div class="mini-stat-label">目前基準股票權重</div>
+            <div class="mini-stat-val" id="ready-stock-w">93.70%</div>
+          </div>
+          <div>
+            <div class="mini-stat-label">目前基準期貨部位</div>
+            <div class="mini-stat-val" id="ready-fut-w">1,533 口 (4.35%)</div>
+          </div>
+          <div>
+            <div class="mini-stat-label">目前基準現金權重</div>
+            <div class="mini-stat-val" id="ready-cash-w">4.00%</div>
+          </div>
+          <div>
+            <div class="mini-stat-label">已追蹤成分股數</div>
+            <div class="mini-stat-val" id="ready-count">51 檔</div>
+          </div>
+        </div>
+      </div>
+
+      <div id="tactical-results-wrap" style="display: none;">
+        <div class="kpi-grid" style="margin-bottom: var(--space-lg);">
+          <article class="figure-card">
+            <div class="figure-label">股票總權重變化</div>
+            <div class="figure-value" id="diff-stock-w">—</div>
+            <div class="figure-sub" id="diff-stock-sub">—</div>
+          </article>
+          <article class="figure-card">
+            <div class="figure-label">台指期貨部位變化</div>
+            <div class="figure-value" id="diff-fut-contracts">—</div>
+            <div class="figure-sub" id="diff-fut-w">—</div>
+          </article>
+          <article class="figure-card">
+            <div class="figure-label">總多頭曝險與現金調度</div>
+            <div class="figure-value" id="diff-exposure">—</div>
+            <div class="figure-sub" id="diff-cash-w">—</div>
+          </article>
+          <article class="figure-card">
+            <div class="figure-label">持股異動分布</div>
+            <div class="figure-value" id="diff-counts">—</div>
+            <div class="figure-sub">新進 / 清倉 / 加碼 / 減碼檔數</div>
+          </article>
+        </div>
+
+        <div class="split-6-6">
+          <div class="leaf-panel">
+            <div class="panel-title-row">
+              <h3 class="panel-title">前十大權重增減戰術動向（百分點變化）</h3>
+              <span class="stamp" id="diff-range-badge">A → B</span>
+            </div>
+            <div class="chart-box-sm">
+              <canvas id="chart-tactical-diff"></canvas>
+            </div>
+          </div>
+
+          <div class="leaf-panel">
+            <div class="panel-title-row">
+              <h3 class="panel-title">持股增減與進出明細</h3>
+              <span class="stamp" id="diff-table-badge">0 筆異動</span>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>狀態</th>
+                    <th>代號</th>
+                    <th>名稱</th>
+                    <th class="num">期初股數</th>
+                    <th class="num">期末股數</th>
+                    <th class="num">股數增減</th>
+                    <th class="num">權重變化</th>
+                  </tr>
+                </thead>
+                <tbody id="tbody-tactical-diff"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div>
+      <strong>資料來源說明：</strong>雲端動態追蹤資料源綁定 Google Sheets（試算表代碼：1xDsI_9e1xNMtLEzci_PPQRMpc2BGZTc9nm1fcD11QcY）；基金基本資料、費率級距與歷史淨值數據彙整自統一投信輕鬆理財網（ezmoney.com.tw）。
+    </div>
+    <div>
+      <strong>風險揭露：</strong>主動式交易所交易基金（主動式 ETF）投資目標未追蹤、模擬或複製特定指數之表現；過去績效不代表未來收益保證，基金配息來源可能為收益平準金，投資前請詳閱基金公開說明書。
+    </div>
+  </footer>
+
+  <api-shim></api-shim>
+
+  <script>
+    /* =====================================================================
+       1. EMBEDDED BASELINE DATA (2026/12/04 & 50-DAY NAV HISTORY FROM SOURCE)
+       ===================================================================== */
+    var DEFAULT_SHEET_ID = `1xDsI_9e1xNMtLEzci_PPQRMpc2BGZTc9nm1fcD11QcY`;
+
+    var BASELINE_OVERVIEW = {
+      date: `2026/12/04`,
+      fundCode: `00981A`,
+      fundName: `主動統一台股增長`,
+      nav: 23.24,
+      navChange: -0.91,
+      navChangePct: -3.77,
+      netAssets: 286904134162,
+      units: 12346709000,
+      cash: 11487169610,
+      cashWeight: 4.00,
+      futuresMargin: 7903220954,
+      repoBonds: 6764093653,
+      receivablesPayables: -2388576232,
+      futuresCode: `TX`,
+      futuresName: `台指期貨`,
+      futuresContract: `2026/12`,
+      futuresContracts: 1533,
+      futuresNotional: 12473101200,
+      futuresWeight: 4.35,
+      stockAmount: 268817626370,
+      stockWeight: 93.70,
+      stockCount: 51
+    };
+
+    var BASELINE_HOLDINGS_20261204 = [
+      { code: `2330`, name: `台積電`, shares: 20216000, weight: 15.92 },
+      { code: `2454`, name: `聯發科`, shares: 6576000, weight: 8.82 },
+      { code: `2383`, name: `台光電`, shares: 5432000, weight: 8.46 },
+      { code: `3017`, name: `奇鋐`, shares: 7732000, weight: 7.69 },
+      { code: `3037`, name: `欣興`, shares: 20843000, weight: 5.72 },
+      { code: `3711`, name: `日月光投控`, shares: 27417000, weight: 5.53 },
+      { code: `6223`, name: `旺矽`, shares: 2813000, weight: 4.86 },
+      { code: `3653`, name: `健策`, shares: 2639000, weight: 4.69 },
+      { code: `2345`, name: `智邦`, shares: 8056000, weight: 4.39 },
+      { code: `2308`, name: `台達電`, shares: 8106000, weight: 3.39 },
+      { code: `2327`, name: `國巨*`, shares: 23519000, weight: 3.15 },
+      { code: `2368`, name: `金像電`, shares: 9220000, weight: 2.79 },
+      { code: `3443`, name: `創意`, shares: 1177000, weight: 2.76 },
+      { code: `3665`, name: `貿聯-KY`, shares: 4539848, weight: 2.63 },
+      { code: `6274`, name: `台燿`, shares: 7342000, weight: 2.12 },
+      { code: `2303`, name: `聯電`, shares: 60392000, weight: 1.93 },
+      { code: `6805`, name: `富世達`, shares: 1877000, weight: 1.24 },
+      { code: `3189`, name: `景碩`, shares: 6155000, weight: 1.24 },
+      { code: `5274`, name: `信驊`, shares: 206900, weight: 0.88 },
+      { code: `6669`, name: `緯穎`, shares: 1582561, weight: 0.85 },
+      { code: `3231`, name: `緯創`, shares: 14258000, weight: 0.82 },
+      { code: `2449`, name: `京元電子`, shares: 7956450, weight: 0.56 },
+      { code: `8996`, name: `高力`, shares: 981000, weight: 0.45 },
+      { code: `6510`, name: `精測`, shares: 482000, weight: 0.44 },
+      { code: `2317`, name: `鴻海`, shares: 4637000, weight: 0.36 },
+      { code: `3264`, name: `欣銓`, shares: 5027000, weight: 0.30 },
+      { code: `6271`, name: `同欣電`, shares: 3510000, weight: 0.27 },
+      { code: `2891`, name: `中信金`, shares: 9355000, weight: 0.21 },
+      { code: `3533`, name: `嘉澤`, shares: 372000, weight: 0.21 },
+      { code: `2618`, name: `長榮航`, shares: 11951000, weight: 0.19 },
+      { code: `6278`, name: `台表科`, shares: 2332000, weight: 0.15 },
+      { code: `4979`, name: `華星光`, shares: 957000, weight: 0.11 },
+      { code: `6191`, name: `精成科`, shares: 3921000, weight: 0.10 },
+      { code: `1560`, name: `中砂`, shares: 350000, weight: 0.09 },
+      { code: `6515`, name: `穎崴`, shares: 69000, weight: 0.09 },
+      { code: `8358`, name: `金居`, shares: 654000, weight: 0.07 },
+      { code: `2301`, name: `光寶科`, shares: 592000, weight: 0.04 },
+      { code: `2313`, name: `華通`, shares: 501000, weight: 0.04 },
+      { code: `1590`, name: `亞德客-KY`, shares: 78000, weight: 0.03 },
+      { code: `6187`, name: `萬潤`, shares: 121000, weight: 0.03 },
+      { code: `2002`, name: `中鋼`, shares: 5163000, weight: 0.03 },
+      { code: `4551`, name: `智伸科`, shares: 140000, weight: 0.01 },
+      { code: `3661`, name: `世芯-KY`, shares: 1000, weight: 0.00 },
+      { code: `4958`, name: `臻鼎-KY`, shares: 1000, weight: 0.00 },
+      { code: `2382`, name: `廣達`, shares: 1000, weight: 0.00 },
+      { code: `2408`, name: `南亞科`, shares: 1000, weight: 0.00 },
+      { code: `2637`, name: `慧洋-KY`, shares: 1000, weight: 0.00 },
+      { code: `2360`, name: `致茂`, shares: 1000, weight: 0.00 },
+      { code: `1802`, name: `台玻`, shares: 1000, weight: 0.00 },
+      { code: `5347`, name: `世界`, shares: 1000, weight: 0.00 },
+      { code: `2481`, name: `強茂`, shares: 5000, weight: 0.00 }
+    ];
+
+    /* 50 trading days from ezmoney.com.tw (ROC 115 -> AD 2026), chronological ascending */
+    var BASELINE_NAV_HISTORY = [
+      { date: `2026/09/21`, nav: 29.73, change: 0.54, changePct: 1.85 },
+      { date: `2026/09/22`, nav: 30.30, change: 0.57, changePct: 1.92 },
+      { date: `2026/09/23`, nav: 30.84, change: 0.54, changePct: 1.78 },
+      { date: `2026/09/24`, nav: 31.07, change: 0.23, changePct: 0.75 },
+      { date: `2026/09/29`, nav: 30.37, change: -0.70, changePct: -2.25 },
+      { date: `2026/09/30`, nav: 30.58, change: 0.21, changePct: 0.69 },
+      { date: `2026/10/01`, nav: 31.17, change: 0.59, changePct: 1.93 },
+      { date: `2026/10/02`, nav: 31.63, change: 0.46, changePct: 1.48 },
+      { date: `2026/10/05`, nav: 32.79, change: 1.16, changePct: 3.67 },
+      { date: `2026/10/06`, nav: 32.81, change: 0.02, changePct: 0.06 },
+      { date: `2026/10/07`, nav: 32.39, change: -0.42, changePct: -1.28 },
+      { date: `2026/10/08`, nav: 32.27, change: -0.12, changePct: -0.37 },
+      { date: `2026/10/12`, nav: 32.30, change: 0.03, changePct: 0.09 },
+      { date: `2026/10/13`, nav: 31.03, change: -1.27, changePct: -3.93 },
+      { date: `2026/10/14`, nav: 31.19, change: 0.16, changePct: 0.52 },
+      { date: `2026/10/15`, nav: 29.11, change: -2.08, changePct: -6.67 },
+      { date: `2026/10/16`, nav: 29.35, change: 0.24, changePct: 0.82 },
+      { date: `2026/10/19`, nav: 29.29, change: -0.06, changePct: -0.20 },
+      { date: `2026/10/20`, nav: 28.62, change: -0.67, changePct: -2.29 },
+      { date: `2026/10/21`, nav: 28.77, change: 0.15, changePct: 0.52 },
+      { date: `2026/10/22`, nav: 27.88, change: -0.89, changePct: -3.09 },
+      { date: `2026/10/27`, nav: 27.35, change: -0.53, changePct: -1.90 },
+      { date: `2026/10/28`, nav: 28.61, change: 1.26, changePct: 4.61 },
+      { date: `2026/10/29`, nav: 27.75, change: -0.86, changePct: -3.01 },
+      { date: `2026/10/30`, nav: 26.56, change: -1.19, changePct: -4.29 },
+      { date: `2026/11/02`, nav: 26.51, change: -0.05, changePct: -0.19 },
+      { date: `2026/11/03`, nav: 24.87, change: -1.64, changePct: -6.19 },
+      { date: `2026/11/04`, nav: 24.91, change: 0.04, changePct: 0.16 },
+      { date: `2026/11/05`, nav: 23.06, change: -1.85, changePct: -7.43 },
+      { date: `2026/11/06`, nav: 21.53, change: -1.53, changePct: -6.63 },
+      { date: `2026/11/09`, nav: 22.97, change: 1.44, changePct: 6.69 },
+      { date: `2026/11/10`, nav: 24.20, change: 1.23, changePct: 5.35 },
+      { date: `2026/11/11`, nav: 25.32, change: 1.12, changePct: 4.63 },
+      { date: `2026/11/12`, nav: 24.12, change: -1.20, changePct: -4.74 },
+      { date: `2026/11/13`, nav: 24.62, change: 0.50, changePct: 2.07 },
+      { date: `2026/11/16`, nav: 22.63, change: -1.99, changePct: -8.08 },
+      { date: `2026/11/17`, nav: 21.44, change: -1.19, changePct: -5.26 },
+      { date: `2026/11/18`, nav: 21.96, change: 0.52, changePct: 2.43 },
+      { date: `2026/11/19`, nav: 20.45, change: -1.51, changePct: -6.88 },
+      { date: `2026/11/20`, nav: 18.81, change: -1.64, changePct: -8.02 },
+      { date: `2026/11/23`, nav: 19.73, change: 0.92, changePct: 4.89 },
+      { date: `2026/11/24`, nav: 21.55, change: 1.82, changePct: 9.22 },
+      { date: `2026/11/25`, nav: 20.74, change: -0.81, changePct: -3.76 },
+      { date: `2026/11/26`, nav: 21.80, change: 1.06, changePct: 5.11 },
+      { date: `2026/11/27`, nav: 21.69, change: -0.11, changePct: -0.50 },
+      { date: `2026/11/30`, nav: 23.05, change: 1.36, changePct: 6.27 },
+      { date: `2026/12/01`, nav: 23.51, change: 0.46, changePct: 2.00 },
+      { date: `2026/12/02`, nav: 23.02, change: -0.49, changePct: -2.08 },
+      { date: `2026/12/03`, nav: 24.15, change: 1.13, changePct: 4.91 },
+      { date: `2026/12/04`, nav: 23.24, change: -0.91, changePct: -3.77 }
+    ];
+
+    /* Taiwan Stock Sector / Theme Mapping for Holdings Analysis */
+    var SECTOR_MAP = {
+      '2330': '晶圓與先進製程',
+      '2303': '晶圓與先進製程',
+      '5347': '晶圓與先進製程',
+      '2454': 'IC設計與矽智財',
+      '3443': 'IC設計與矽智財',
+      '5274': 'IC設計與矽智財',
+      '3661': 'IC設計與矽智財',
+      '2408': 'IC設計與矽智財',
+      '3711': '封測與探針測試介面',
+      '6223': '封測與探針測試介面',
+      '2449': '封測與探針測試介面',
+      '6510': '封測與探針測試介面',
+      '3264': '封測與探針測試介面',
+      '6271': '封測與探針測試介面',
+      '6515': '封測與探針測試介面',
+      '1560': '封測與探針測試介面',
+      '6187': '封測與探針測試介面',
+      '2360': '封測與探針測試介面',
+      '2383': 'PCB / CCL / 載板',
+      '3037': 'PCB / CCL / 載板',
+      '2368': 'PCB / CCL / 載板',
+      '6274': 'PCB / CCL / 載板',
+      '3189': 'PCB / CCL / 載板',
+      '6278': 'PCB / CCL / 載板',
+      '6191': 'PCB / CCL / 載板',
+      '8358': 'PCB / CCL / 載板',
+      '2313': 'PCB / CCL / 載板',
+      '4958': 'PCB / CCL / 載板',
+      '3017': 'AI 伺服器與散熱機電',
+      '3653': 'AI 伺服器與散熱機電',
+      '2308': 'AI 伺服器與散熱機電',
+      '6805': 'AI 伺服器與散熱機電',
+      '6669': 'AI 伺服器與散熱機電',
+      '3231': 'AI 伺服器與散熱機電',
+      '8996': 'AI 伺服器與散熱機電',
+      '2317': 'AI 伺服器與散熱機電',
+      '3533': 'AI 伺服器與散熱機電',
+      '2301': 'AI 伺服器與散熱機電',
+      '2382': 'AI 伺服器與散熱機電',
+      '2345': '網通光通訊與關鍵元件',
+      '2327': '網通光通訊與關鍵元件',
+      '3665': '網通光通訊與關鍵元件',
+      '4979': '網通光通訊與關鍵元件',
+      '2481': '網通光通訊與關鍵元件',
+      '2891': '金融、航運與傳產機械',
+      '2618': '金融、航運與傳產機械',
+      '1590': '金融、航運與傳產機械',
+      '2002': '金融、航運與傳產機械',
+      '4551': '金融、航運與傳產機械',
+      '2637': '金融、航運與傳產機械',
+      '1802': '金融、航運與傳產機械'
+    };
+
+    /* =====================================================================
+       2. APPLICATION STATE
+       ===================================================================== */
+    var appState = {
+      sheetId: DEFAULT_SHEET_ID,
+      overviewGid: `0`,
+      overviewSheet: `每日資產與期貨總覽`,
+      holdingsGid: ``,
+      holdingsSheet: `每日持股明細`,
+      endpointMode: `auto`,
+      colorMode: `tw`,
+      activeDate: `2026/12/04`,
+      navRangeDays: 0,
+      showNavMA: true,
+      assetChartMode: `composition`,
+      tierFilter: `all`,
+      sectorFilter: `all`,
+      holdingSearch: ``,
+      sortKey: `weight`,
+      sortDir: `desc`,
+      diffFilter: `all`,
+      overviewsByDate: {},
+      holdingsByDate: {},
+      navHistory: [],
+      charts: {
+        nav: null,
+        asset: null,
+        top15: null,
+        sector: null,
+        diff: null
+      }
+    };
+
+    /* Initialize baseline state */
+    function initBaselineData() {
+      appState.overviewsByDate = {};
+      appState.overviewsByDate[BASELINE_OVERVIEW.date] = Object.assign({}, BASELINE_OVERVIEW);
+      appState.holdingsByDate = {};
+      appState.holdingsByDate[BASELINE_OVERVIEW.date] = BASELINE_HOLDINGS_20261204.map(function(h, idx) {
+        return {
+          rank: idx + 1,
+          code: h.code,
+          name: h.name,
+          sector: SECTOR_MAP[h.code] || `其他電子與新興科技`,
+          shares: h.shares,
+          weight: h.weight
+        };
+      });
+      appState.navHistory = BASELINE_NAV_HISTORY.map(function(item) {
+        return {
+          date: item.date,
+          nav: item.nav,
+          change: item.change,
+          changePct: item.changePct
+        };
+      });
+      appState.activeDate = BASELINE_OVERVIEW.date;
+    }
+
+    /* =====================================================================
+       3. HELPERS & FORMATTING
+       ===================================================================== */
+    function getCssVar(name) {
+      return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    }
+
+    function fmtNum(val, decimals) {
+      if (val === null || val === undefined || isNaN(val)) return `—`;
+      return Number(val).toLocaleString(`zh-TW`, {
+        minimumFractionDigits: decimals,
+        maximumFractionDigits: decimals
+      });
+    }
+
+    function fmtYi(ntd) {
+      if (ntd === null || ntd === undefined || isNaN(ntd)) return `—`;
+      return fmtNum(ntd / 1e8, 2);
+    }
+
+    function parseCleanNumber(raw) {
+      if (raw === null || raw === undefined) return NaN;
+      var s = String(raw).trim();
+      if (!s || s === `-` || s === `—`) return NaN;
+      var isNegParen = /^\((.*)\)$/.test(s);
+      if (isNegParen) {
+        s = `-` + s.slice(1, -1);
+      }
+      s = s.replace(/NTD/gi, ``).replace(/[,%\s]/g, ``);
+      var n = parseFloat(s);
+      return isNaN(n) ? NaN : n;
+    }
+
+    function normalizeDateStr(raw) {
+      if (!raw) return ``;
+      var s = String(raw).trim().replace(/-/g, `/`);
+      var m = s.match(/^(\d{3,4})\/(\d{1,2})\/(\d{1,2})/);
+      if (!m) return s;
+      var y = parseInt(m[1], 10);
+      if (y < 200) y += 1911;
+      var mm = String(parseInt(m[2], 10)).padStart(2, `0`);
+      var dd = String(parseInt(m[3], 10)).padStart(2, `0`);
+      return y + `/` + mm + `/` + dd;
+    }
+
+    function deltaClass(val) {
+      if (val > 0) return `delta-up`;
+      if (val < 0) return `delta-down`;
+      return `delta-neutral`;
+    }
+
+    function fmtSigned(val, decimals, suffix) {
+      if (val === null || val === undefined || isNaN(val)) return `—`;
+      var sign = val > 0 ? `+` : ``;
+      return sign + fmtNum(val, decimals) + (suffix || ``);
+    }
+
+    /* =====================================================================
+       4. GOOGLE SHEETS CSV ENDPOINT & PARSER
+       ===================================================================== */
+    function buildSheetCsvUrl(sheetId, mode, gid, sheetName) {
+      var cleanId = encodeURIComponent(String(sheetId || DEFAULT_SHEET_ID).trim());
+      var host = `https://docs.google.com/spreadsheets/d/`;
+      if (mode === `export`) {
+        var expUrl = host + cleanId + `/export?format=csv`;
+        if (gid !== undefined && gid !== null && String(gid).trim() !== ``) {
+          expUrl += `&gid=` + encodeURIComponent(String(gid).trim());
+        }
+        return expUrl;
+      }
+      var gvizUrl = host + cleanId + `/gviz/tq?tqx=out:csv`;
+      if (sheetName && String(sheetName).trim() !== ``) {
+        gvizUrl += `&sheet=` + encodeURIComponent(String(sheetName).trim());
+      } else if (gid !== undefined && gid !== null && String(gid).trim() !== ``) {
+        gvizUrl += `&gid=` + encodeURIComponent(String(gid).trim());
+      }
+      return gvizUrl;
+    }
+
+    /* Robust RFC-4180 CSV parser supporting quoted commas and newlines */
+    function parseCsvText(text) {
+      var rows = [];
+      var row = [];
+      var field = ``;
+      var inQuotes = false;
+      var clean = String(text || ``).replace(/^\uFEFF/, ``);
+
+      for (var i = 0; i < clean.length; i++) {
+        var ch = clean[i];
+        var next = clean[i + 1];
+        if (inQuotes) {
+          if (ch === `"` && next === `"`) {
+            field += `"`;
+            i++;
+          } else if (ch === `"`) {
+            inQuotes = false;
+          } else {
+            field += ch;
+          }
+        } else {
+          if (ch === `"`) {
+            inQuotes = true;
+          } else if (ch === `,`) {
+            row.push(field.trim());
+            field = ``;
+          } else if (ch === `\r` && next === `\n`) {
+            row.push(field.trim());
+            rows.push(row);
+            row = [];
+            field = ``;
+            i++;
+          } else if (ch === `\n` || ch === `\r`) {
+            row.push(field.trim());
+            rows.push(row);
+            row = [];
+            field = ``;
+          } else {
+            field += ch;
+          }
+        }
+      }
+      if (field.length > 0 || row.length > 0) {
+        row.push(field.trim());
+        rows.push(row);
+      }
+      return rows.filter(function(r) {
+        return r.some(function(cell) { return cell !== ``; });
+      });
+    }
+
+    function detectAndIngestCsv(csvText) {
+      var trimmed = String(csvText || ``).trim();
+      if (!trimmed || /^<!doctype html|^<html/i.test(trimmed)) {
+        throw new Error(`回傳內容為 HTML 登入或錯誤頁面，請確認試算表權限已公開檢視。`);
+      }
+      var rows = parseCsvText(trimmed);
+      if (rows.length < 2) {
+        return { type: `empty`, count: 0 };
+      }
+
+      /* Find header row (first row containing 基準日期 or 股票代號 or 基金淨值 or 日期) */
+      var headerIdx = 0;
+      for (var r = 0; r < Math.min(rows.length, 6); r++) {
+        var joined = rows[r].join(`|`);
+        if (/基準日期|股票代號|淨資產|基金淨值/.test(joined)) {
+          headerIdx = r;
+          break;
+        }
+      }
+      var headers = rows[headerIdx].map(function(h) { return h.replace(/\s+/g, ``); });
+      var dataRows = rows.slice(headerIdx + 1);
+
+      function colIdx(patterns) {
+        for (var p = 0; p < patterns.length; p++) {
+          for (var c = 0; c < headers.length; c++) {
+            if (patterns[p].test(headers[c])) return c;
+          }
+        }
+        return -1;
+      }
+
+      var hasStockCode = colIdx([/股票代號/]) !== -1;
+      var hasShares = colIdx([/股數/]) !== -1;
+      var hasNetAssets = colIdx([/淨資產/]) !== -1;
+      var hasFuturesCount = colIdx([/期貨口數/, /口數/]) !== -1;
+      var hasNavTable = colIdx([/基金淨值/]) !== -1 && colIdx([/漲跌幅/]) !== -1;
+
+      if (hasStockCode && hasShares) {
+        /* Holdings schema */
+        var iDate = colIdx([/基準日期/, /日期/]);
+        var iCode = colIdx([/股票代號/]);
+        var iName = colIdx([/股票名稱/]);
+        var iShares = colIdx([/股數/]);
+        var iWeight = colIdx([/權重/, /持股權重/]);
+        var iNav = colIdx([/每單位淨值/, /淨值/]);
+
+        var grouped = {};
+        var ingested = 0;
+        dataRows.forEach(function(line) {
+          var code = String(line[iCode] || ``).trim();
+          var name = String(line[iName] || ``).trim();
+          if (!code || !name || /股票代號/.test(code)) return;
+          var dateStr = iDate !== -1 ? normalizeDateStr(line[iDate]) : appState.activeDate;
+          if (!dateStr) dateStr = appState.activeDate;
+          var shares = parseCleanNumber(line[iShares]);
+          var weight = parseCleanNumber(line[iWeight]);
+          if (isNaN(shares)) shares = 0;
+          if (isNaN(weight)) weight = 0;
+
+          if (!grouped[dateStr]) grouped[dateStr] = [];
+          grouped[dateStr].push({
+            code: code,
+            name: name,
+            sector: SECTOR_MAP[code] || `其他電子與新興科技`,
+            shares: shares,
+            weight: weight
+          });
+
+          if (iNav !== -1 && appState.overviewsByDate[dateStr]) {
+            var navVal = parseCleanNumber(line[iNav]);
+            if (!isNaN(navVal) && navVal > 0) {
+              appState.overviewsByDate[dateStr].nav = navVal;
+            }
+          }
+          ingested++;
+        });
+
+        Object.keys(grouped).forEach(function(dt) {
+          grouped[dt].sort(function(a, b) { return b.weight - a.weight || b.shares - a.shares; });
+          grouped[dt].forEach(function(item, idx) { item.rank = idx + 1; });
+          appState.holdingsByDate[dt] = grouped[dt];
+
+          if (!appState.overviewsByDate[dt]) {
+            var sumW = grouped[dt].reduce(function(s, x) { return s + x.weight; }, 0);
+            var matchedRow = dataRows.find(function(line) {
+              return iDate !== -1 && normalizeDateStr(line[iDate]) === dt;
+            });
+            var rowNav = (matchedRow && iNav !== -1) ? parseCleanNumber(matchedRow[iNav]) : NaN;
+            appState.overviewsByDate[dt] = Object.assign({}, BASELINE_OVERVIEW, {
+              date: dt,
+              nav: !isNaN(rowNav) && rowNav > 0 ? rowNav : BASELINE_OVERVIEW.nav,
+              stockWeight: Number(sumW.toFixed(2)),
+              stockCount: grouped[dt].length
+            });
+          } else {
+            appState.overviewsByDate[dt].stockCount = grouped[dt].length;
+          }
+        });
+
+        return { type: `holdings`, dates: Object.keys(grouped), count: ingested };
+      }
+
+      if (hasNetAssets || hasFuturesCount) {
+        /* Overview schema */
+        var oDate = colIdx([/基準日期/, /日期/]);
+        var oCode = colIdx([/基金代號/]);
+        var oName = colIdx([/基金名稱/]);
+        var oNav = colIdx([/每單位淨值/, /^淨值/]);
+        var oAum = colIdx([/淨資產/]);
+        var oUnits = colIdx([/流通在外單位數/]);
+        var oCash = colIdx([/^現金\(NTD\)|^現金$/]);
+        var oCashW = colIdx([/現金權重/]);
+        var oMargin = colIdx([/期貨保證金/]);
+        var oRepo = colIdx([/附買回債券/]);
+        var oRecv = colIdx([/應收付證券款/]);
+        var oFCode = colIdx([/期貨代號/]);
+        var oFName = colIdx([/期貨名稱/]);
+        var oFContract = colIdx([/期貨契約年月/, /契約年月/]);
+        var oFCount = colIdx([/期貨口數/, /口數/]);
+        var oFNotional = colIdx([/期貨名目本金/, /名目本金/]);
+        var oFWeight = colIdx([/期貨權重/]);
+        var oStockAmt = colIdx([/股票總金額/]);
+        var oStockW = colIdx([/股票總權重/]);
+        var oStockCnt = colIdx([/成分股檔數/]);
+
+        var oDates = [];
+        var oCount = 0;
+        dataRows.forEach(function(line) {
+          var dt = oDate !== -1 ? normalizeDateStr(line[oDate]) : ``;
+          if (!dt || /基準日期/.test(dt)) return;
+          var aum = oAum !== -1 ? parseCleanNumber(line[oAum]) : NaN;
+          var nav = oNav !== -1 ? parseCleanNumber(line[oNav]) : NaN;
+          if (isNaN(aum) && isNaN(nav)) return;
+
+          var prev = appState.overviewsByDate[dt] || Object.assign({}, BASELINE_OVERVIEW);
+          var cashVal = oCash !== -1 ? parseCleanNumber(line[oCash]) : prev.cash;
+          var cashW = oCashW !== -1 ? parseCleanNumber(line[oCashW]) : (aum > 0 && !isNaN(cashVal) ? (cashVal / aum) * 100 : prev.cashWeight);
+
+          var rec = {
+            date: dt,
+            fundCode: oCode !== -1 && line[oCode] ? line[oCode] : `00981A`,
+            fundName: oName !== -1 && line[oName] ? line[oName] : `主動統一台股增長`,
+            nav: !isNaN(nav) ? nav : prev.nav,
+            navChange: prev.navChange,
+            navChangePct: prev.navChangePct,
+            netAssets: !isNaN(aum) ? aum : prev.netAssets,
+            units: oUnits !== -1 && !isNaN(parseCleanNumber(line[oUnits])) ? parseCleanNumber(line[oUnits]) : prev.units,
+            cash: !isNaN(cashVal) ? cashVal : prev.cash,
+            cashWeight: !isNaN(cashW) ? cashW : prev.cashWeight,
+            futuresMargin: oMargin !== -1 && !isNaN(parseCleanNumber(line[oMargin])) ? parseCleanNumber(line[oMargin]) : prev.futuresMargin,
+            repoBonds: oRepo !== -1 && !isNaN(parseCleanNumber(line[oRepo])) ? parseCleanNumber(line[oRepo]) : prev.repoBonds,
+            receivablesPayables: oRecv !== -1 && !isNaN(parseCleanNumber(line[oRecv])) ? parseCleanNumber(line[oRecv]) : prev.receivablesPayables,
+            futuresCode: oFCode !== -1 && line[oFCode] ? line[oFCode] : `TX`,
+            futuresName: oFName !== -1 && line[oFName] ? line[oFName] : `台指期貨`,
+            futuresContract: oFContract !== -1 && line[oFContract] ? line[oFContract] : prev.futuresContract,
+            futuresContracts: oFCount !== -1 && !isNaN(parseCleanNumber(line[oFCount])) ? parseCleanNumber(line[oFCount]) : prev.futuresContracts,
+            futuresNotional: oFNotional !== -1 && !isNaN(parseCleanNumber(line[oFNotional])) ? parseCleanNumber(line[oFNotional]) : prev.futuresNotional,
+            futuresWeight: oFWeight !== -1 && !isNaN(parseCleanNumber(line[oFWeight])) ? parseCleanNumber(line[oFWeight]) : prev.futuresWeight,
+            stockAmount: oStockAmt !== -1 && !isNaN(parseCleanNumber(line[oStockAmt])) ? parseCleanNumber(line[oStockAmt]) : prev.stockAmount,
+            stockWeight: oStockW !== -1 && !isNaN(parseCleanNumber(line[oStockW])) ? parseCleanNumber(line[oStockW]) : prev.stockWeight,
+            stockCount: oStockCnt !== -1 && !isNaN(parseCleanNumber(line[oStockCnt])) ? parseCleanNumber(line[oStockCnt]) : prev.stockCount
+          };
+
+          /* Link daily NAV delta if present in navHistory */
+          var navMatch = appState.navHistory.find(function(n) { return n.date === dt; });
+          if (navMatch) {
+            rec.navChange = navMatch.change;
+            rec.navChangePct = navMatch.changePct;
+          } else {
+            /* Add/update navHistory if new date */
+            appState.navHistory.push({
+              date: dt,
+              nav: rec.nav,
+              change: 0,
+              changePct: 0
+            });
+          }
+
+          appState.overviewsByDate[dt] = rec;
+          oDates.push(dt);
+          oCount++;
+        });
+
+        recalculateNavSeries();
+        return { type: `overview`, dates: oDates, count: oCount };
+      }
+
+      if (hasNavTable) {
+        var nDate = colIdx([/日期/]);
+        var nNav = colIdx([/基金淨值/, /淨值/]);
+        var nChg = colIdx([/漲跌$/]);
+        var nPct = colIdx([/漲跌幅/]);
+        var map = {};
+        appState.navHistory.forEach(function(item) { map[item.date] = item; });
+        var nCount = 0;
+        dataRows.forEach(function(line) {
+          var dt = normalizeDateStr(line[nDate]);
+          var v = parseCleanNumber(line[nNav]);
+          if (!dt || isNaN(v)) return;
+          map[dt] = {
+            date: dt,
+            nav: v,
+            change: nChg !== -1 && !isNaN(parseCleanNumber(line[nChg])) ? parseCleanNumber(line[nChg]) : 0,
+            changePct: nPct !== -1 && !isNaN(parseCleanNumber(line[nPct])) ? parseCleanNumber(line[nPct]) : 0
+          };
+          nCount++;
+        });
+        appState.navHistory = Object.keys(map).sort().map(function(k) { return map[k]; });
+        recalculateNavSeries();
+        return { type: `nav`, count: nCount };
+      }
+
+      return { type: `unknown`, count: 0 };
+    }
+
+    function recalculateNavSeries() {
+      var map = {};
+      appState.navHistory.forEach(function(item) {
+        if (item && item.date && !isNaN(item.nav)) {
+          map[item.date] = item;
+        }
+      });
+      var sortedDates = Object.keys(map).sort();
+      var list = sortedDates.map(function(dt) { return map[dt]; });
+      for (var i = 0; i < list.length; i++) {
+        if (i > 0 && (list[i].change === 0 && list[i].changePct === 0)) {
+          var diff = list[i].nav - list[i - 1].nav;
+          list[i].change = Number(diff.toFixed(2));
+          list[i].changePct = list[i - 1].nav > 0 ? Number(((diff / list[i - 1].nav) * 100).toFixed(2)) : 0;
+        }
+        var ov = appState.overviewsByDate[list[i].date];
+        if (ov) {
+          ov.nav = list[i].nav;
+          ov.navChange = list[i].change;
+          ov.navChangePct = list[i].changePct;
+        }
+      }
+      appState.navHistory = list;
+    }
+
+    async function fetchCsvWithFallback(sheetId, gid, sheetName, modePref) {
+      var hasGid = gid !== undefined && gid !== null && String(gid).trim() !== ``;
+      var hasSheet = sheetName !== undefined && sheetName !== null && String(sheetName).trim() !== ``;
+      var candidates = [];
+      if (modePref === `gviz`) {
+        if (hasGid) candidates.push({ label: `gviz(gid)`, url: buildSheetCsvUrl(sheetId, `gviz`, gid, ``) });
+        if (hasSheet) candidates.push({ label: `gviz(sheet)`, url: buildSheetCsvUrl(sheetId, `gviz`, ``, sheetName) });
+      } else if (modePref === `export`) {
+        candidates.push({ label: `export(gid)`, url: buildSheetCsvUrl(sheetId, `export`, hasGid ? gid : `0`, ``) });
+      } else {
+        if (hasGid) {
+          candidates.push({ label: `gviz(gid)`, url: buildSheetCsvUrl(sheetId, `gviz`, gid, ``) });
+          candidates.push({ label: `export(gid)`, url: buildSheetCsvUrl(sheetId, `export`, gid, ``) });
+          if (hasSheet) candidates.push({ label: `gviz(sheet)`, url: buildSheetCsvUrl(sheetId, `gviz`, ``, sheetName) });
+        } else {
+          if (hasSheet) candidates.push({ label: `gviz(sheet)`, url: buildSheetCsvUrl(sheetId, `gviz`, ``, sheetName) });
+          candidates.push({ label: `export(gid=0)`, url: buildSheetCsvUrl(sheetId, `export`, `0`, ``) });
+        }
+      }
+
+      var lastError = null;
+      for (var i = 0; i < candidates.length; i++) {
+        var c = candidates[i];
+        try {
+          var controller = typeof AbortController !== `undefined` ? new AbortController() : null;
+          var timer = controller ? setTimeout(function() { controller.abort(); }, 8000) : null;
+          var res = await fetch(c.url, {
+            method: `GET`,
+            mode: `cors`,
+            cache: `no-store`,
+            signal: controller ? controller.signal : undefined
+          });
+          if (timer) clearTimeout(timer);
+          if (!res.ok) {
+            throw new Error(`HTTP ` + res.status + ` (` + c.label + `)`);
+          }
+          var txt = await res.text();
+          if (/^<!doctype html|^<html/i.test(txt.trim())) {
+            throw new Error(`試算表回傳登入頁面 (` + c.label + `)`);
+          }
+          return { text: txt, via: c.label };
+        } catch (err) {
+          lastError = err;
+        }
+      }
+      throw lastError || new Error(`無法連接 Google Sheets CSV 端點`);
+    }
+
+    async function syncCloudData() {
+      var btn = document.getElementById(`btn-sync-cloud`);
+      var badge = document.getElementById(`sync-status-badge`);
+      var detail = document.getElementById(`sync-detail-text`);
+      var alertBox = document.getElementById(`sync-alert-box`);
+      var alertTitle = document.getElementById(`sync-alert-title`);
+      var alertMsg = document.getElementById(`sync-alert-msg`);
+
+      if (btn) btn.disabled = true;
+      if (badge) {
+        badge.className = `stamp stamp-on-dark`;
+        badge.textContent = `雲端同步中…`;
+      }
+      if (detail) detail.textContent = `正在透過 Google Sheets CSV 端點讀取最新資料…`;
+
+      var sheetId = appState.sheetId || DEFAULT_SHEET_ID;
+      var mode = appState.endpointMode || `auto`;
+
+      var results = [];
+      var errors = [];
+      var seenTexts = {};
+
+      /* Task 1: Overview tab */
+      try {
+        var r1 = await fetchCsvWithFallback(sheetId, appState.overviewGid, appState.overviewSheet, mode);
+        seenTexts[r1.text.slice(0, 240)] = true;
+        var parsed1 = detectAndIngestCsv(r1.text);
+        if (parsed1.count > 0) results.push(parsed1.type + ` (` + parsed1.count + ` 筆, ` + r1.via + `)`);
+      } catch (e1) {
+        errors.push(`總覽分頁：` + (e1.message || `連線失敗`));
+      }
+
+      /* Task 2: Holdings tab (by sheet name or gid) */
+      if (appState.holdingsGid || appState.holdingsSheet) {
+        try {
+          var r2 = await fetchCsvWithFallback(sheetId, appState.holdingsGid, appState.holdingsSheet, mode);
+          if (!seenTexts[r2.text.slice(0, 240)]) {
+            seenTexts[r2.text.slice(0, 240)] = true;
+            var parsed2 = detectAndIngestCsv(r2.text);
+            if (parsed2.count > 0) results.push(parsed2.type + ` (` + parsed2.count + ` 筆, ` + r2.via + `)`);
+          }
+        } catch (e2) {
+          if (results.length === 0) {
+            errors.push(`持股明細分頁：` + (e2.message || `連線失敗`));
+          }
+        }
+      }
+
+      if (btn) btn.disabled = false;
+
+      if (results.length > 0) {
+        /* Switch activeDate to the latest available date */
+        var allDates = getAvailableDates();
+        if (allDates.length > 0) {
+          appState.activeDate = allDates[allDates.length - 1];
+        }
+        var nowStr = new Date().toLocaleTimeString(`zh-TW`, { hour12: false });
+        if (badge) {
+          badge.className = `stamp stamp-on-dark`;
+          badge.textContent = `雲端已同步 (` + nowStr + `)`;
+        }
+        if (detail) {
+          detail.textContent = `已即時更新：` + results.join(`、`) + `；目前顯示最新基準日 ` + appState.activeDate;
+        }
+        if (alertBox) {
+          alertBox.className = `sync-alert`;
+        }
+        refreshAllViews();
+        saveAppStateSafe();
+      } else {
+        if (badge) {
+          badge.className = `stamp stamp-error`;
+          badge.textContent = `同步失敗 · 維持離線基準`;
+        }
+        if (detail) {
+          detail.textContent = `雲端讀取未成功，持續顯示 2026/12/04 離線預覽基準資料。`;
+        }
+        if (alertBox && alertTitle && alertMsg) {
+          alertBox.className = `sync-alert is-visible is-error`;
+          alertTitle.textContent = `無法從 Google Sheet 讀取 CSV 資料`;
+          alertMsg.textContent = `系統嘗試透過 gviz/tq?tqx=out:csv 與 export?format=csv 連線失敗（` + (errors.join(`；`) || `權限受限或網路環境阻擋`) + `）。請依下列方式檢查權限：`;
+        }
+      }
+    }
+
+    function toggleSyncSettings() {
+      var drawer = document.getElementById(`sync-settings-drawer`);
+      if (!drawer) return;
+      drawer.classList.toggle(`is-open`);
+    }
+
+    function applySettingsAndSync() {
+      var elId = document.getElementById(`input-sheet-id`);
+      var elOg = document.getElementById(`input-overview-gid`);
+      var elOs = document.getElementById(`input-overview-sheet`);
+      var elHg = document.getElementById(`input-holdings-gid`);
+      var elHs = document.getElementById(`input-holdings-sheet`);
+      var elMode = document.getElementById(`select-endpoint-mode`);
+
+      if (elId && elId.value.trim()) appState.sheetId = elId.value.trim();
+      if (elOg) appState.overviewGid = elOg.value.trim();
+      if (elOs) appState.overviewSheet = elOs.value.trim();
+      if (elHg) appState.holdingsGid = elHg.value.trim();
+      if (elHs) appState.holdingsSheet = elHs.value.trim();
+      if (elMode) appState.endpointMode = elMode.value;
+
+      var disp = document.getElementById(`display-sheet-id`);
+      if (disp) disp.textContent = appState.sheetId;
+
+      saveAppStateSafe();
+      syncCloudData();
+    }
+
+    function resetDefaultSheetSettings() {
+      appState.sheetId = DEFAULT_SHEET_ID;
+      appState.overviewGid = `0`;
+      appState.overviewSheet = `每日資產與期貨總覽`;
+      appState.holdingsGid = ``;
+      appState.holdingsSheet = `每日持股明細`;
+      appState.endpointMode = `auto`;
+
+      syncSettingsInputs();
+      saveAppStateSafe();
+      syncCloudData();
+    }
+
+    function syncSettingsInputs() {
+      var elId = document.getElementById(`input-sheet-id`);
+      var elOg = document.getElementById(`input-overview-gid`);
+      var elOs = document.getElementById(`input-overview-sheet`);
+      var elHg = document.getElementById(`input-holdings-gid`);
+      var elHs = document.getElementById(`input-holdings-sheet`);
+      var elMode = document.getElementById(`select-endpoint-mode`);
+      var disp = document.getElementById(`display-sheet-id`);
+
+      if (elId) elId.value = appState.sheetId;
+      if (elOg) elOg.value = appState.overviewGid;
+      if (elOs) elOs.value = appState.overviewSheet;
+      if (elHg) elHg.value = appState.holdingsGid;
+      if (elHs) elHs.value = appState.holdingsSheet;
+      if (elMode) elMode.value = appState.endpointMode;
+      if (disp) disp.textContent = appState.sheetId;
+    }
+
+    function copyShareLink() {
+      var shareUrl = `https://docs.google.com/spreadsheets/d/` + appState.sheetId + `/edit?usp=sharing`;
+      var fb = document.getElementById(`copy-feedback`);
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(shareUrl).then(function() {
+          if (fb) fb.textContent = `已複製試算表連結！`;
+          setTimeout(function() { if (fb) fb.textContent = ``; }, 2400);
+        }).catch(function() {
+          if (fb) fb.textContent = shareUrl;
+        });
+      } else if (fb) {
+        fb.textContent = shareUrl;
+      }
+    }
+
+    function handleLocalCsvUpload(inputEl) {
+      if (!inputEl || !inputEl.files || !inputEl.files[0]) return;
+      var file = inputEl.files[0];
+      var reader = new FileReader();
+      reader.onload = function(evt) {
+        try {
+          var res = detectAndIngestCsv(evt.target.result);
+          var detail = document.getElementById(`sync-detail-text`);
+          var badge = document.getElementById(`sync-status-badge`);
+          if (res.count > 0) {
+            var dates = getAvailableDates();
+            if (dates.length > 0) appState.activeDate = dates[dates.length - 1];
+            if (badge) {
+              badge.className = `stamp stamp-on-dark`;
+              badge.textContent = `已載入本機 CSV`;
+            }
+            if (detail) {
+              detail.textContent = `已從本機匯入 ` + file.name + `（` + res.type + `，` + res.count + ` 筆資料）`;
+            }
+            refreshAllViews();
+          } else if (detail) {
+            detail.textContent = `檔案 ` + file.name + ` 無法辨識欄位格式，請確認包含「基準日期」與「股票代號／淨資產」欄位。`;
+          }
+        } catch (err) {
+          var detailErr = document.getElementById(`sync-detail-text`);
+          if (detailErr) detailErr.textContent = `CSV 解析失敗：` + err.message;
+        }
+        inputEl.value = ``;
+      };
+      reader.readAsText(file, `UTF-8`);
+    }
+
+    /* =====================================================================
+       5. STATE ACCESSORS & RENDERING
+       ===================================================================== */
+    function getAvailableDates() {
+      var set = {};
+      Object.keys(appState.overviewsByDate).forEach(function(d) { set[d] = true; });
+      Object.keys(appState.holdingsByDate).forEach(function(d) { set[d] = true; });
+      return Object.keys(set).sort();
+    }
+
+    function getCurrentOverview() {
+      return appState.overviewsByDate[appState.activeDate] || BASELINE_OVERVIEW;
+    }
+
+    function getCurrentHoldings() {
+      return appState.holdingsByDate[appState.activeDate] || appState.holdingsByDate[BASELINE_OVERVIEW.date] || [];
+    }
+
+    function onActiveDateChange(val) {
+      appState.activeDate = val;
+      refreshAllViews();
+    }
+
+    function toggleColorConvention() {
+      appState.colorMode = appState.colorMode === `tw` ? `intl` : `tw`;
+      document.documentElement.setAttribute(`data-color-mode`, appState.colorMode);
+      var lbl = document.getElementById(`color-mode-label`);
+      if (lbl) {
+        lbl.textContent = appState.colorMode === `tw` ? `配色：台股紅漲綠跌` : `配色：國際綠漲紅負`;
+      }
+      refreshAllViews();
+      saveAppStateSafe();
+    }
+
+    function populateDateSelectors() {
+      var dates = getAvailableDates();
+      var activeSel = document.getElementById(`select-active-date`);
+      var compA = document.getElementById(`select-compare-a`);
+      var compB = document.getElementById(`select-compare-b`);
+
+      if (activeSel) {
+        activeSel.innerHTML = dates.map(function(d) {
+          return `<option value="` + d + `"` + (d === appState.activeDate ? ` selected` : ``) + `>` + d + `</option>`;
+        }).join(``);
+      }
+
+      if (compA && compB) {
+        var prevA = compA.value;
+        var prevB = compB.value;
+        var opts = dates.map(function(d) { return `<option value="` + d + `">` + d + `</option>`; }).join(``);
+        compA.innerHTML = opts;
+        compB.innerHTML = opts;
+        if (dates.length >= 2) {
+          compA.value = dates.indexOf(prevA) !== -1 ? prevA : dates[0];
+          compB.value = dates.indexOf(prevB) !== -1 ? prevB : dates[dates.length - 1];
+        } else if (dates.length === 1) {
+          compA.value = dates[0];
+          compB.value = dates[0];
+        }
+      }
+    }
+
+    function renderKpisAndHeader() {
+      var ov = getCurrentOverview();
+      var holdings = getCurrentHoldings();
+      var stockCount = holdings.length || ov.stockCount || 0;
+
+      var hdrDate = document.getElementById(`hdr-ref-date`);
+      var hdrCount = document.getElementById(`hdr-stock-count`);
+      if (hdrDate) hdrDate.textContent = ov.date;
+      if (hdrCount) hdrCount.textContent = stockCount + ` 檔`;
+
+      var kpiNav = document.getElementById(`kpi-nav`);
+      var kpiNavDelta = document.getElementById(`kpi-nav-delta`);
+      var kpiAum = document.getElementById(`kpi-aum`);
+      var kpiUnits = document.getElementById(`kpi-units`);
+      var kpiStockW = document.getElementById(`kpi-stock-weight`);
+      var kpiStockAmt = document.getElementById(`kpi-stock-amt`);
+      var kpiFutW = document.getElementById(`kpi-futures-weight`);
+      var kpiFutDet = document.getElementById(`kpi-futures-detail`);
+      var kpiCashW = document.getElementById(`kpi-cash-weight`);
+      var kpiCashDet = document.getElementById(`kpi-cash-detail`);
+
+      if (kpiNav) kpiNav.textContent = fmtNum(ov.nav, 2);
+      if (kpiNavDelta) {
+        var cls = deltaClass(ov.navChange);
+        kpiNavDelta.innerHTML = `<span class="` + cls + `">` + fmtSigned(ov.navChange, 2) + ` (` + fmtSigned(ov.navChangePct, 2, `%`) + `)</span> · NTD / 單位`;
+      }
+      if (kpiAum) kpiAum.textContent = fmtYi(ov.netAssets) + ` 億`;
+      if (kpiUnits) kpiUnits.textContent = `流通單位：` + fmtNum(ov.units / 1000, 0) + ` 千單位`;
+      if (kpiStockW) kpiStockW.textContent = fmtNum(ov.stockWeight, 2) + `%`;
+      if (kpiStockAmt) kpiStockAmt.textContent = fmtYi(ov.stockAmount) + ` 億元 · ` + stockCount + ` 檔成分股`;
+
+      var totalExp = (ov.stockWeight || 0) + (ov.futuresWeight || 0);
+      if (kpiFutW) kpiFutW.textContent = fmtNum(ov.futuresWeight, 2) + `%`;
+      if (kpiFutDet) kpiFutDet.textContent = (ov.futuresCode || `TX`) + ` ` + fmtNum(ov.futuresContracts, 0) + ` 口 · 總多頭曝險 ` + fmtNum(totalExp, 2) + `%`;
+
+      if (kpiCashW) kpiCashW.textContent = fmtNum(ov.cashWeight, 2) + `%`;
+      if (kpiCashDet) kpiCashDet.textContent = `現金 ` + fmtYi(ov.cash) + ` 億 · 附買回債 ` + fmtYi(ov.repoBonds) + ` 億`;
+
+      /* Effective tiered fees */
+      var aumYi = (ov.netAssets || 0) / 1e8;
+      var effMgmt = 1.2;
+      var effCust = 0.12;
+      if (aumYi > 200) {
+        effMgmt = ((200 * 1.2) + ((aumYi - 200) * 1.0)) / aumYi;
+        effCust = ((200 * 0.12) + ((aumYi - 200) * 0.10)) / aumYi;
+      }
+      var elMgmt = document.getElementById(`profile-eff-mgmt-fee`);
+      var elCust = document.getElementById(`profile-eff-cust-fee`);
+      if (elMgmt) elMgmt.textContent = fmtNum(effMgmt, 3) + `% / 年`;
+      if (elCust) elCust.textContent = fmtNum(effCust, 3) + `% / 年`;
+    }
+
+    /* =====================================================================
+       6. MODULE 1: NAV CHART & TABLE
+       ===================================================================== */
+    function setNavRange(days, btnEl) {
+      appState.navRangeDays = days;
+      if (btnEl && btnEl.parentNode) {
+        var btns = btnEl.parentNode.querySelectorAll(`.filter-tab`);
+        btns.forEach(function(b) {
+          if (b.id !== `btn-toggle-ma`) b.classList.remove(`is-active`);
+        });
+        btnEl.classList.add(`is-active`);
+      }
+      renderModule1Nav();
+    }
+
+    function toggleNavMA(btnEl) {
+      appState.showNavMA = !appState.showNavMA;
+      if (btnEl) btnEl.classList.toggle(`is-active`, appState.showNavMA);
+      renderModule1Nav();
+    }
+
+    function computeMA(series, period, idx) {
+      if (idx + 1 < period) return null;
+      var sum = 0;
+      for (var k = idx - period + 1; k <= idx; k++) {
+        sum += series[k].nav;
+      }
+      return Number((sum / period).toFixed(2));
+    }
+
+    function renderModule1Nav() {
+      var full = appState.navHistory;
+      if (!full || full.length === 0) return;
+
+      var ma5Full = full.map(function(_, i) { return computeMA(full, 5, i); });
+      var ma20Full = full.map(function(_, i) { return computeMA(full, 20, i); });
+
+      var startIdx = appState.navRangeDays > 0 ? Math.max(0, full.length - appState.navRangeDays) : 0;
+      var slice = full.slice(startIdx);
+      var ma5 = ma5Full.slice(startIdx);
+      var ma20 = ma20Full.slice(startIdx);
+
+      var badge = document.getElementById(`nav-window-badge`);
+      if (badge) badge.textContent = slice[0].date + ` – ` + slice[slice.length - 1].date;
+
+      /* Period stats */
+      var high = -Infinity, highDate = ``;
+      var low = Infinity, lowDate = ``;
+      var runningPeak = -Infinity;
+      var maxDD = 0;
+      slice.forEach(function(pt) {
+        if (pt.nav > high) { high = pt.nav; highDate = pt.date; }
+        if (pt.nav < low) { low = pt.nav; lowDate = pt.date; }
+        if (pt.nav > runningPeak) runningPeak = pt.nav;
+        var dd = ((pt.nav - runningPeak) / runningPeak) * 100;
+        if (dd < maxDD) maxDD = dd;
+      });
+      var latest = slice[slice.length - 1].nav;
+      var first = slice[0].nav;
+      var reboundPct = ((latest - low) / low) * 100;
+      var periodRet = ((latest - first) / first) * 100;
+
+      var elHigh = document.getElementById(`stat-nav-high`);
+      var elLow = document.getElementById(`stat-nav-low`);
+      var elMdd = document.getElementById(`stat-nav-mdd`);
+      var elReb = document.getElementById(`stat-nav-rebound`);
+      if (elHigh) elHigh.textContent = fmtNum(high, 2) + ` (` + highDate.slice(5) + `)`;
+      if (elLow) elLow.textContent = fmtNum(low, 2) + ` (` + lowDate.slice(5) + `)`;
+      if (elMdd) elMdd.innerHTML = `<span class="` + deltaClass(maxDD) + `">` + fmtNum(maxDD, 2) + `%</span>`;
+      if (elReb) elReb.innerHTML = `<span class="` + deltaClass(reboundPct) + `">` + fmtSigned(reboundPct, 2, `%`) + `</span> / <span class="` + deltaClass(periodRet) + `">` + fmtSigned(periodRet, 2, `%`) + `</span>`;
+
+      /* Table (descending by date) */
+      var tbody = document.getElementById(`tbody-nav-history`);
+      if (tbody) {
+        var rowsHtml = [];
+        for (var i = slice.length - 1; i >= 0; i--) {
+          var row = slice[i];
+          var cls = deltaClass(row.change);
+          rowsHtml.push(
+            `<tr>` +
+              `<td style="font-family: var(--font-mono);">` + row.date + `</td>` +
+              `<td class="num">` + fmtNum(row.nav, 2) + `</td>` +
+              `<td class="num ` + cls + `">` + fmtSigned(row.change, 2) + `</td>` +
+              `<td class="num ` + cls + `">` + fmtSigned(row.changePct, 2, `%`) + `</td>` +
+              `<td class="num">` + (ma5[i] !== null ? fmtNum(ma5[i], 2) : `—`) + `</td>` +
+            `</tr>`
+          );
+        }
+        tbody.innerHTML = rowsHtml.join(``);
+      }
+
+      /* Chart */
+      var canvas = document.getElementById(`chart-nav`);
+      if (!canvas || typeof Chart === `undefined`) return;
+      if (appState.charts.nav) {
+        appState.charts.nav.destroy();
+      }
+
+      var c1 = getCssVar(`--data-1`);
+      var c2 = getCssVar(`--data-2`);
+      var c3 = getCssVar(`--data-3`);
+      var cGrid = getCssVar(`--outline-variant`);
+      var cText = getCssVar(`--on-surface-variant`);
+
+      var datasets = [
+        {
+          label: `每單位淨值 (NTD)`,
+          data: slice.map(function(p) { return p.nav; }),
+          borderColor: c1,
+          backgroundColor: `rgba(20, 33, 61, 0.08)`,
+          borderWidth: 2,
+          pointRadius: slice.length <= 25 ? 3 : 1.5,
+          pointHoverRadius: 5,
+          fill: true,
+          tension: 0.12
+        }
+      ];
+
+      if (appState.showNavMA) {
+        datasets.push({
+          label: `5 日均線 (MA5)`,
+          data: ma5,
+          borderColor: c2,
+          borderWidth: 1.5,
+          borderDash: [4, 3],
+          pointRadius: 0,
+          fill: false,
+          tension: 0.15
+        });
+        datasets.push({
+          label: `20 日均線 (MA20)`,
+          data: ma20,
+          borderColor: c3,
+          borderWidth: 1.5,
+          pointRadius: 0,
+          fill: false,
+          tension: 0.15
+        });
+      }
+
+      appState.charts.nav = new Chart(canvas.getContext(`2d`), {
+        type: `line`,
+        data: {
+          labels: slice.map(function(p) { return p.date.slice(5); }),
+          datasets: datasets
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: `index`, intersect: false },
+          plugins: {
+            legend: {
+              position: `top`,
+              align: `start`,
+              labels: { color: cText, boxWidth: 14, font: { size: 12 } }
+            },
+            tooltip: {
+              callbacks: {
+                afterBody: function(items) {
+                  var idx = items[0] ? items[0].dataIndex : -1;
+                  if (idx < 0 || !slice[idx]) return ``;
+                  var pt = slice[idx];
+                  return `當日漲跌：` + fmtSigned(pt.change, 2) + ` (` + fmtSigned(pt.changePct, 2, `%`) + `)`;
+                }
+              }
+            }
+          },
+          scales: {
+            x: {
+              grid: { color: cGrid, drawBorder: false },
+              ticks: { color: cText, maxTicksLimit: 10, font: { family: `IBM Plex Mono`, size: 11 } }
+            },
+            y: {
+              grid: { color: cGrid },
+              ticks: { color: cText, font: { family: `IBM Plex Mono`, size: 11 } }
+            }
+          }
+        }
+      });
+    }
+
+    /* =====================================================================
+       7. MODULE 2: ASSET ALLOCATION & FUTURES OVERVIEW
+       ===================================================================== */
+    function setAssetChartMode(mode, btnEl) {
+      appState.assetChartMode = mode;
+      if (btnEl && btnEl.parentNode) {
+        btnEl.parentNode.querySelectorAll(`.filter-tab`).forEach(function(b) {
+          b.classList.remove(`is-active`);
+        });
+        btnEl.classList.add(`is-active`);
+      }
+      renderModule2Assets();
+    }
+
+    function renderModule2Assets() {
+      var ov = getCurrentOverview();
+      var aum = ov.netAssets || 1;
+      var dateBadge = document.getElementById(`asset-date-badge`);
+      var futBadge = document.getElementById(`futures-contract-badge`);
+      if (dateBadge) dateBadge.textContent = ov.date;
+      if (futBadge) futBadge.textContent = (ov.futuresCode || `TX`) + ` ` + (ov.futuresContract || ``);
+
+      var pctMargin = (ov.futuresMargin / aum) * 100;
+      var pctRepo = (ov.repoBonds / aum) * 100;
+      var pctRecv = (ov.receivablesPayables / aum) * 100;
+      var totalExposure = (ov.stockWeight || 0) + (ov.futuresWeight || 0);
+      var liquidTotal = (ov.cash || 0) + (ov.repoBonds || 0);
+      var liquidPct = (liquidTotal / aum) * 100;
+      var unitVal = ov.futuresContracts > 0 ? (ov.futuresNotional / ov.futuresContracts) / 10000 : 0;
+      var lev = ov.futuresMargin > 0 ? ov.futuresNotional / ov.futuresMargin : 0;
+
+      var elExp = document.getElementById(`stat-total-exposure`);
+      var elLiq = document.getElementById(`stat-liquid-buffer`);
+      var elUnit = document.getElementById(`stat-futures-unit-val`);
+      var elLev = document.getElementById(`stat-futures-leverage`);
+      if (elExp) elExp.textContent = fmtNum(totalExposure, 2) + `%`;
+      if (elLiq) elLiq.textContent = fmtNum(liquidPct, 2) + `% (` + fmtYi(liquidTotal) + ` 億)`;
+      if (elUnit) elUnit.textContent = fmtNum(unitVal, 2) + ` 萬 / 口`;
+      if (elLev) elLev.textContent = fmtNum(lev, 2) + `x`;
+
+      /* Ledger Table */
+      var tbody = document.getElementById(`tbody-asset-ledger`);
+      var tfoot = document.getElementById(`tfoot-asset-ledger`);
+      if (tbody) {
+        var items = [
+          { label: `股票現貨總金額（` + (getCurrentHoldings().length || ov.stockCount) + ` 檔）`, amt: ov.stockAmount, w: ov.stockWeight },
+          { label: `銀行現金存款`, amt: ov.cash, w: ov.cashWeight },
+          { label: `期貨交易保證金`, amt: ov.futuresMargin, w: pctMargin },
+          { label: `附買回債券 (RP)`, amt: ov.repoBonds, w: pctRepo },
+          { label: `應收付證券款淨額`, amt: ov.receivablesPayables, w: pctRecv }
+        ];
+        var html = items.map(function(it) {
+          return (
+            `<tr>` +
+              `<td>` + it.label + `</td>` +
+              `<td class="num">` + fmtNum(it.amt, 0) + `</td>` +
+              `<td class="num">` + fmtYi(it.amt) + `</td>` +
+              `<td class="num">` + fmtNum(it.w, 2) + `%</td>` +
+            `</tr>`
+          );
+        }).join(``);
+        html += (
+          `<tr style="background-color: var(--surface-tint);">` +
+            `<td><strong>衍生性部位：` + ov.futuresName + `（` + ov.futuresCode + ` ` + fmtNum(ov.futuresContracts, 0) + ` 口，名目本金）</strong></td>` +
+            `<td class="num"><strong>` + fmtNum(ov.futuresNotional, 0) + `</strong></td>` +
+            `<td class="num"><strong>` + fmtYi(ov.futuresNotional) + `</strong></td>` +
+            `<td class="num"><strong>` + fmtNum(ov.futuresWeight, 2) + `%</strong></td>` +
+          `</tr>`
+        );
+        tbody.innerHTML = html;
+      }
+      if (tfoot) {
+        tfoot.innerHTML = (
+          `<tr>` +
+            `<td>基金淨資產總額 / 總多頭市場曝險（股票＋期貨）</td>` +
+            `<td class="num">` + fmtNum(ov.netAssets, 0) + `</td>` +
+            `<td class="num">` + fmtYi(ov.netAssets) + `</td>` +
+            `<td class="num">` + fmtNum(totalExposure, 2) + `%</td>` +
+          `</tr>`
+        );
+      }
+
+      /* Chart */
+      var canvas = document.getElementById(`chart-asset`);
+      var chartTitle = document.getElementById(`asset-chart-title`);
+      if (!canvas || typeof Chart === `undefined`) return;
+      if (appState.charts.asset) {
+        appState.charts.asset.destroy();
+      }
+
+      var c1 = getCssVar(`--data-1`);
+      var c2 = getCssVar(`--data-2`);
+      var c3 = getCssVar(`--data-3`);
+      var c4 = getCssVar(`--data-4`);
+      var c5 = getCssVar(`--data-5`);
+      var cGrid = getCssVar(`--outline-variant`);
+      var cText = getCssVar(`--on-surface-variant`);
+
+      var labels, dataVals, colors;
+      if (appState.assetChartMode === `exposure`) {
+        if (chartTitle) chartTitle.textContent = `現貨與期貨多頭曝險拆解（占淨資產 %）`;
+        labels = [`股票現貨部位`, `台指期貨名目曝險`, `現金＋附買回債券`];
+        dataVals = [Number(ov.stockWeight.toFixed(2)), Number(ov.futuresWeight.toFixed(2)), Number(liquidPct.toFixed(2))];
+        colors = [c1, c2, c3];
+      } else {
+        if (chartTitle) chartTitle.textContent = `淨資產帳列項目結構（占淨資產 %）`;
+        labels = [`股票現貨`, `現金存款`, `期貨保證金`, `附買回債券`, `應收付證券款`];
+        dataVals = [
+          Number(ov.stockWeight.toFixed(2)),
+          Number(ov.cashWeight.toFixed(2)),
+          Number(pctMargin.toFixed(2)),
+          Number(pctRepo.toFixed(2)),
+          Number(pctRecv.toFixed(2))
+        ];
+        colors = [c1, c3, c2, c4, c5];
+      }
+
+      appState.charts.asset = new Chart(canvas.getContext(`2d`), {
+        type: `bar`,
+        data: {
+          labels: labels,
+          datasets: [{
+            label: `占淨資產比例 (%)`,
+            data: dataVals,
+            backgroundColor: colors,
+            borderRadius: 0,
+            barThickness: 28
+          }]
+        },
+        options: {
+          indexAxis: `y`,
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: function(ctx) {
+                  return ` ` + ctx.parsed.x + `%`;
+                }
+              }
+            }
+          },
+          scales: {
+            x: {
+              grid: { color: cGrid },
+              ticks: {
+                color: cText,
+                font: { family: `IBM Plex Mono`, size: 11 },
+                callback: function(v) { return v + `%`; }
+              }
+            },
+            y: {
+              grid: { display: false },
+              ticks: { color: cText, font: { size: 12 } }
+            }
+          }
+        }
+      });
+    }
+
+    /* =====================================================================
+       8. MODULE 3: HOLDINGS HEALTH CHECK, CONCENTRATION & SECTOR EXPLORER
+       ===================================================================== */
+    function setTierFilter(tier, btnEl) {
+      appState.tierFilter = tier;
+      if (btnEl && btnEl.parentNode) {
+        btnEl.parentNode.querySelectorAll(`.filter-tab`).forEach(function(b) {
+          b.classList.remove(`is-active`);
+        });
+        btnEl.classList.add(`is-active`);
+      }
+      renderHoldingsTable();
+    }
+
+    function setSectorFilter(val) {
+      appState.sectorFilter = val;
+      renderHoldingsTable();
+    }
+
+    function setHoldingSearch(val) {
+      appState.holdingSearch = String(val || ``).trim().toLowerCase();
+      renderHoldingsTable();
+    }
+
+    function sortHoldings(key) {
+      if (appState.sortKey === key) {
+        appState.sortDir = appState.sortDir === `desc` ? `asc` : `desc`;
+      } else {
+        appState.sortKey = key;
+        appState.sortDir = (key === `code` || key === `name` || key === `sector` || key === `rank`) ? `asc` : `desc`;
+      }
+      renderHoldingsTable();
+    }
+
+    function renderModule3Holdings() {
+      var holdings = getCurrentHoldings();
+      var ov = getCurrentOverview();
+      var sortedByWeight = holdings.slice().sort(function(a, b) { return b.weight - a.weight || b.shares - a.shares; });
+
+      var top1 = sortedByWeight[0] || { code: `—`, name: `—`, weight: 0, shares: 0 };
+      var cr5 = sortedByWeight.slice(0, 5).reduce(function(s, x) { return s + x.weight; }, 0);
+      var cr10 = sortedByWeight.slice(0, 10).reduce(function(s, x) { return s + x.weight; }, 0);
+      var totalStockW = sortedByWeight.reduce(function(s, x) { return s + x.weight; }, 0) || ov.stockWeight || 100;
+      var hhi = sortedByWeight.reduce(function(s, x) { return s + (x.weight * x.weight); }, 0);
+
+      var cntCore = 0, cntSat = 0, cntFlex = 0, cntWatch = 0;
+      var sectorMap = {};
+      sortedByWeight.forEach(function(h) {
+        if (h.weight >= 3) cntCore++;
+        else if (h.weight >= 0.5) cntSat++;
+        else if (h.weight > 0) cntFlex++;
+        else cntWatch++;
+
+        var sec = h.sector || `其他電子與新興科技`;
+        sectorMap[sec] = (sectorMap[sec] || 0) + h.weight;
+      });
+
+      var elT1 = document.getElementById(`conc-top1`);
+      var elT1N = document.getElementById(`conc-top1-name`);
+      var elT5 = document.getElementById(`conc-top5`);
+      var elT5S = document.getElementById(`conc-top5-sub`);
+      var elT10 = document.getElementById(`conc-top10`);
+      var elHhi = document.getElementById(`conc-hhi`);
+      var elTiers = document.getElementById(`conc-tiers`);
+
+      if (elT1) elT1.textContent = fmtNum(top1.weight, 2) + `%`;
+      if (elT1N) elT1N.textContent = top1.code + ` ` + top1.name + ` · ` + fmtNum(top1.shares / 1000, 0) + ` 張`;
+      if (elT5) elT5.textContent = fmtNum(cr5, 2) + `%`;
+      if (elT5S) elT5S.textContent = `占整體股票部位約 ` + fmtNum((cr5 / totalStockW) * 100, 2) + `%`;
+      if (elT10) elT10.textContent = fmtNum(cr10, 2) + `%`;
+      if (elHhi) {
+        var hhiDesc = hhi >= 1500 ? `高度集中` : (hhi >= 500 ? `中度集中` : `分散配置`);
+        elHhi.textContent = `持股 HHI 指數：` + fmtNum(hhi, 0) + `（` + hhiDesc + `）`;
+      }
+      if (elTiers) elTiers.textContent = cntCore + ` / ` + cntSat + ` / ` + cntFlex + ` / ` + cntWatch;
+
+      /* Populate Sector Dropdown */
+      var sectorEntries = Object.keys(sectorMap).map(function(k) {
+        return { name: k, weight: Number(sectorMap[k].toFixed(2)) };
+      }).sort(function(a, b) { return b.weight - a.weight; });
+
+      var secSel = document.getElementById(`select-sector-filter`);
+      if (secSel) {
+        var prevSec = appState.sectorFilter;
+        secSel.innerHTML = `<option value="all">全部產業聚落</option>` + sectorEntries.map(function(s) {
+          return `<option value="` + s.name + `">` + s.name + ` (` + fmtNum(s.weight, 2) + `%)</option>`;
+        }).join(``);
+        secSel.value = sectorMap[prevSec] !== undefined ? prevSec : `all`;
+        appState.sectorFilter = secSel.value;
+      }
+
+      renderTop15Chart(sortedByWeight.slice(0, 15));
+      renderSectorChart(sectorEntries);
+      renderHoldingsTable();
+    }
+
+    function renderTop15Chart(top15) {
+      var canvas = document.getElementById(`chart-top15`);
+      if (!canvas || typeof Chart === `undefined`) return;
+      if (appState.charts.top15) {
+        appState.charts.top15.destroy();
+      }
+      var cum = 0;
+      var cumArr = top15.map(function(h) {
+        cum += h.weight;
+        return Number(cum.toFixed(2));
+      });
+
+      var c1 = getCssVar(`--data-1`);
+      var c2 = getCssVar(`--data-2`);
+      var cGrid = getCssVar(`--outline-variant`);
+      var cText = getCssVar(`--on-surface-variant`);
+
+      appState.charts.top15 = new Chart(canvas.getContext(`2d`), {
+        type: `bar`,
+        data: {
+          labels: top15.map(function(h) { return h.code + ` ` + h.name; }),
+          datasets: [
+            {
+              type: `bar`,
+              label: `單一持股權重 (%)`,
+              data: top15.map(function(h) { return h.weight; }),
+              backgroundColor: c1,
+              yAxisID: `y`,
+              order: 2
+            },
+            {
+              type: `line`,
+              label: `累積權重 (%)`,
+              data: cumArr,
+              borderColor: c2,
+              backgroundColor: c2,
+              borderWidth: 2,
+              pointRadius: 3,
+              yAxisID: `y1`,
+              order: 1
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: `index`, intersect: false },
+          plugins: {
+            legend: {
+              position: `top`,
+              align: `start`,
+              labels: { color: cText, boxWidth: 14, font: { size: 12 } }
+            }
+          },
+          scales: {
+            x: {
+              grid: { display: false },
+              ticks: { color: cText, maxRotation: 35, minRotation: 25, font: { size: 11 } }
+            },
+            y: {
+              position: `left`,
+              grid: { color: cGrid },
+              ticks: { color: cText, font: { family: `IBM Plex Mono`, size: 11 }, callback: function(v) { return v + `%`; } }
+            },
+            y1: {
+              position: `right`,
+              min: 0,
+              max: 100,
+              grid: { drawOnChartArea: false },
+              ticks: { color: c2, font: { family: `IBM Plex Mono`, size: 11 }, callback: function(v) { return v + `%`; } }
+            }
+          }
+        }
+      });
+    }
+
+    function renderSectorChart(sectorEntries) {
+      var canvas = document.getElementById(`chart-sector`);
+      if (!canvas || typeof Chart === `undefined`) return;
+      if (appState.charts.sector) {
+        appState.charts.sector.destroy();
+      }
+      var cPalette = [
+        getCssVar(`--data-1`),
+        getCssVar(`--data-2`),
+        getCssVar(`--data-3`),
+        getCssVar(`--data-4`),
+        getCssVar(`--data-5`),
+        getCssVar(`--data-context`)
+      ];
+      var cGrid = getCssVar(`--outline-variant`);
+      var cText = getCssVar(`--on-surface-variant`);
+
+      appState.charts.sector = new Chart(canvas.getContext(`2d`), {
+        type: `bar`,
+        data: {
+          labels: sectorEntries.map(function(s) { return s.name; }),
+          datasets: [{
+            label: `產業聚落合計權重 (%)`,
+            data: sectorEntries.map(function(s) { return s.weight; }),
+            backgroundColor: sectorEntries.map(function(_, idx) { return cPalette[idx % cPalette.length]; }),
+            barThickness: 22
+          }]
+        },
+        options: {
+          indexAxis: `y`,
+          responsive: true,
+          maintainAspectRatio: false,
+          onClick: function(_, elems) {
+            if (elems && elems.length > 0) {
+              var secName = sectorEntries[elems[0].index].name;
+              var sel = document.getElementById(`select-sector-filter`);
+              var nextVal = appState.sectorFilter === secName ? `all` : secName;
+              appState.sectorFilter = nextVal;
+              if (sel) sel.value = nextVal;
+              renderHoldingsTable();
+            }
+          },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: function(ctx) { return ` 合計權重：` + ctx.parsed.x + `%（點擊可篩選明細）`; }
+              }
+            }
+          },
+          scales: {
+            x: {
+              grid: { color: cGrid },
+              ticks: { color: cText, font: { family: `IBM Plex Mono`, size: 11 }, callback: function(v) { return v + `%`; } }
+            },
+            y: {
+              grid: { display: false },
+              ticks: { color: cText, font: { size: 11 } }
+            }
+          }
+        }
+      });
+    }
+
+    function renderHoldingsTable() {
+      var holdings = getCurrentHoldings();
+      var ov = getCurrentOverview();
+      var aum = ov.netAssets || 0;
+      var maxW = holdings.reduce(function(m, x) { return Math.max(m, x.weight); }, 1);
+
+      var filtered = holdings.filter(function(h) {
+        if (appState.tierFilter === `core` && h.weight < 3) return false;
+        if (appState.tierFilter === `satellite` && (h.weight < 0.5 || h.weight >= 3)) return false;
+        if (appState.tierFilter === `flex` && (h.weight <= 0 || h.weight >= 0.5)) return false;
+        if (appState.tierFilter === `watch` && h.weight > 0) return false;
+        if (appState.sectorFilter !== `all` && h.sector !== appState.sectorFilter) return false;
+        if (appState.holdingSearch) {
+          var q = appState.holdingSearch;
+          if (h.code.toLowerCase().indexOf(q) === -1 && h.name.toLowerCase().indexOf(q) === -1) return false;
+        }
+        return true;
+      }).map(function(h) {
+        return {
+          rank: h.rank,
+          code: h.code,
+          name: h.name,
+          sector: h.sector,
+          shares: h.shares,
+          lots: h.shares / 1000,
+          estValue: (aum * (h.weight / 100)) / 1e8,
+          weight: h.weight
+        };
+      });
+
+      var k = appState.sortKey;
+      var dir = appState.sortDir === `asc` ? 1 : -1;
+      filtered.sort(function(a, b) {
+        var va = a[k], vb = b[k];
+        if (typeof va === `string`) return va.localeCompare(vb, `zh-Hant`) * dir;
+        return (va - vb) * dir;
+      });
+
+      var badge = document.getElementById(`holdings-count-badge`);
+      if (badge) badge.textContent = `顯示 ` + filtered.length + ` / ` + holdings.length + ` 檔`;
+
+      var tbody = document.getElementById(`tbody-holdings`);
+      if (!tbody) return;
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding: var(--space-lg); color: var(--on-surface-variant);">沒有符合篩選條件的成分股，請嘗試清除搜尋關鍵字或切換分層條件。</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(function(h) {
+        var barPct = Math.max(0, Math.min(100, (h.weight / maxW) * 100));
+        return (
+          `<tr>` +
+            `<td style="font-family: var(--font-mono);">` + h.rank + `</td>` +
+            `<td style="font-family: var(--font-mono); font-weight: 600;">` + h.code + `</td>` +
+            `<td><strong>` + h.name + `</strong></td>` +
+            `<td><span class="stamp">` + h.sector + `</span></td>` +
+            `<td class="num">` + fmtNum(h.shares, 0) + `</td>` +
+            `<td class="num">` + fmtNum(h.lots, 1) + `</td>` +
+            `<td class="num">` + fmtNum(h.estValue, 2) + `</td>` +
+            `<td class="num">` +
+              `<div class="weight-cell">` +
+                `<div class="weight-bar-track" aria-hidden="true"><div class="weight-bar-fill" style="width:` + barPct.toFixed(1) + `%;"></div></div>` +
+                `<span>` + fmtNum(h.weight, 2) + `%</span>` +
+              `</div>` +
+            `</td>` +
+          `</tr>`
+        );
+      }).join(``);
+    }
+
+    /* =====================================================================
+       9. MODULE 4: CROSS-PERIOD TACTICAL DIFF ENGINE
+       ===================================================================== */
+    function setDiffFilter(filter, btnEl) {
+      appState.diffFilter = filter;
+      if (btnEl && btnEl.parentNode) {
+        btnEl.parentNode.querySelectorAll(`.filter-tab`).forEach(function(b) {
+          b.classList.remove(`is-active`);
+        });
+        btnEl.classList.add(`is-active`);
+      }
+      renderTacticalComparison();
+    }
+
+    function renderTacticalComparison() {
+      var compA = document.getElementById(`select-compare-a`);
+      var compB = document.getElementById(`select-compare-b`);
+      var notice = document.getElementById(`tactical-single-date-notice`);
+      var resultsWrap = document.getElementById(`tactical-results-wrap`);
+
+      var dateA = compA ? compA.value : appState.activeDate;
+      var dateB = compB ? compB.value : appState.activeDate;
+
+      var ovA = appState.overviewsByDate[dateA] || getCurrentOverview();
+      var ovB = appState.overviewsByDate[dateB] || getCurrentOverview();
+      var listA = appState.holdingsByDate[dateA] || [];
+      var listB = appState.holdingsByDate[dateB] || [];
+
+      var elSingle = document.getElementById(`single-date-label`);
+      var elRStock = document.getElementById(`ready-stock-w`);
+      var elRFut = document.getElementById(`ready-fut-w`);
+      var elRCash = document.getElementById(`ready-cash-w`);
+      var elRCnt = document.getElementById(`ready-count`);
+
+      if (elSingle) elSingle.textContent = ovB.date;
+      if (elRStock) elRStock.textContent = fmtNum(ovB.stockWeight, 2) + `%`;
+      if (elRFut) elRFut.textContent = fmtNum(ovB.futuresContracts, 0) + ` 口 (` + fmtNum(ovB.futuresWeight, 2) + `%)`;
+      if (elRCash) elRCash.textContent = fmtNum(ovB.cashWeight, 2) + `%`;
+      if (elRCnt) elRCnt.textContent = (listB.length || ovB.stockCount) + ` 檔`;
+
+      if (dateA === dateB || listA.length === 0 || listB.length === 0) {
+        if (notice) notice.style.display = `block`;
+        if (resultsWrap) resultsWrap.style.display = `none`;
+        return;
+      }
+
+      if (notice) notice.style.display = `none`;
+      if (resultsWrap) resultsWrap.style.display = `block`;
+
+      /* Exposure Shift Metrics */
+      var dStockW = (ovB.stockWeight || 0) - (ovA.stockWeight || 0);
+      var dFutCnt = (ovB.futuresContracts || 0) - (ovA.futuresContracts || 0);
+      var dFutW = (ovB.futuresWeight || 0) - (ovA.futuresWeight || 0);
+      var dExp = ((ovB.stockWeight || 0) + (ovB.futuresWeight || 0)) - ((ovA.stockWeight || 0) + (ovA.futuresWeight || 0));
+      var dCashW = (ovB.cashWeight || 0) - (ovA.cashWeight || 0);
+
+      var elDSW = document.getElementById(`diff-stock-w`);
+      var elDSS = document.getElementById(`diff-stock-sub`);
+      var elDFC = document.getElementById(`diff-fut-contracts`);
+      var elDFW = document.getElementById(`diff-fut-w`);
+      var elDExp = document.getElementById(`diff-exposure`);
+      var elDCash = document.getElementById(`diff-cash-w`);
+      var elRange = document.getElementById(`diff-range-badge`);
+
+      if (elDSW) elDSW.innerHTML = `<span class="` + deltaClass(dStockW) + `">` + fmtSigned(dStockW, 2, `%`) + `</span>`;
+      if (elDSS) elDSS.textContent = fmtNum(ovA.stockWeight, 2) + `% → ` + fmtNum(ovB.stockWeight, 2) + `%`;
+      if (elDFC) elDFC.innerHTML = `<span class="` + deltaClass(dFutCnt) + `">` + fmtSigned(dFutCnt, 0, ` 口`) + `</span>`;
+      if (elDFW) elDFW.textContent = `期貨權重變化：` + fmtSigned(dFutW, 2, `%`) + `（` + fmtNum(ovA.futuresContracts, 0) + ` → ` + fmtNum(ovB.futuresContracts, 0) + ` 口）`;
+      if (elDExp) elDExp.innerHTML = `<span class="` + deltaClass(dExp) + `">` + fmtSigned(dExp, 2, `%`) + `</span>`;
+      if (elDCash) elDCash.textContent = `現金水位變化：` + fmtSigned(dCashW, 2, `%`) + `（` + fmtNum(ovA.cashWeight, 2) + `% → ` + fmtNum(ovB.cashWeight, 2) + `%）`;
+      if (elRange) elRange.textContent = dateA + ` → ` + dateB;
+
+      /* Compute stock-by-stock diff */
+      var mapA = {};
+      var mapB = {};
+      listA.forEach(function(h) { mapA[h.code] = h; });
+      listB.forEach(function(h) { mapB[h.code] = h; });
+
+      var allCodes = {};
+      listA.forEach(function(h) { allCodes[h.code] = true; });
+      listB.forEach(function(h) { allCodes[h.code] = true; });
+
+      var diffs = [];
+      var cntNew = 0, cntExit = 0, cntAdd = 0, cntTrim = 0;
+
+      Object.keys(allCodes).forEach(function(code) {
+        var a = mapA[code];
+        var b = mapB[code];
+        var sA = a ? a.shares : 0;
+        var sB = b ? b.shares : 0;
+        var wA = a ? a.weight : 0;
+        var wB = b ? b.weight : 0;
+        var dShares = sB - sA;
+        var dWeight = Number((wB - wA).toFixed(2));
+        if (dShares === 0 && dWeight === 0) return;
+
+        var status = `unchanged`;
+        var label = `微調`;
+        if (!a && b) { status = `new`; label = `新進建倉`; cntNew++; }
+        else if (a && !b) { status = `exit`; label = `全數清倉`; cntExit++; }
+        else if (dShares > 0 || dWeight > 0) { status = `add`; label = `加碼增持`; cntAdd++; }
+        else { status = `trim`; label = `減碼調節`; cntTrim++; }
+
+        diffs.push({
+          code: code,
+          name: (b && b.name) || (a && a.name) || code,
+          status: status,
+          label: label,
+          sA: sA,
+          sB: sB,
+          dShares: dShares,
+          wA: wA,
+          wB: wB,
+          dWeight: dWeight
+        });
+      });
+
+      var elDCnt = document.getElementById(`diff-counts`);
+      if (elDCnt) elDCnt.textContent = cntNew + ` / ` + cntExit + ` / ` + cntAdd + ` / ` + cntTrim;
+
+      var filteredDiffs = diffs.filter(function(d) {
+        return appState.diffFilter === `all` || d.status === appState.diffFilter;
+      }).sort(function(a, b) {
+        return Math.abs(b.dWeight) - Math.abs(a.dWeight) || Math.abs(b.dShares) - Math.abs(a.dShares);
+      });
+
+      var tblBadge = document.getElementById(`diff-table-badge`);
+      if (tblBadge) tblBadge.textContent = filteredDiffs.length + ` 筆異動`;
+
+      var tbody = document.getElementById(`tbody-tactical-diff`);
+      if (tbody) {
+        tbody.innerHTML = filteredDiffs.map(function(d) {
+          var badgeCls = (d.status === `new` || d.status === `add`) ? `stamp-up` : `stamp-down`;
+          var numCls = deltaClass(d.dShares !== 0 ? d.dShares : d.dWeight);
+          return (
+            `<tr>` +
+              `<td><span class="stamp ` + badgeCls + `">` + d.label + `</span></td>` +
+              `<td style="font-family: var(--font-mono); font-weight: 600;">` + d.code + `</td>` +
+              `<td><strong>` + d.name + `</strong></td>` +
+              `<td class="num">` + fmtNum(d.sA, 0) + `</td>` +
+              `<td class="num">` + fmtNum(d.sB, 0) + `</td>` +
+              `<td class="num ` + numCls + `">` + fmtSigned(d.dShares, 0) + `</td>` +
+              `<td class="num ` + numCls + `">` + fmtSigned(d.dWeight, 2, `%`) + `</td>` +
+            `</tr>`
+          );
+        }).join(``);
+      }
+
+      /* Tactical Diff Diverging Bar Chart (Top 5 Increases + Top 5 Decreases) */
+      var adds = diffs.filter(function(d) { return d.dWeight > 0; }).sort(function(a, b) { return b.dWeight - a.dWeight; }).slice(0, 5);
+      var trims = diffs.filter(function(d) { return d.dWeight < 0; }).sort(function(a, b) { return a.dWeight - b.dWeight; }).slice(0, 5);
+      var chartItems = adds.concat(trims.reverse());
+
+      var canvas = document.getElementById(`chart-tactical-diff`);
+      if (!canvas || typeof Chart === `undefined`) return;
+      if (appState.charts.diff) {
+        appState.charts.diff.destroy();
+      }
+      var cUp = getCssVar(`--delta-up`);
+      var cDown = getCssVar(`--delta-down`);
+      var cGrid = getCssVar(`--outline-variant`);
+      var cText = getCssVar(`--on-surface-variant`);
+
+      appState.charts.diff = new Chart(canvas.getContext(`2d`), {
+        type: `bar`,
+        data: {
+          labels: chartItems.map(function(i) { return i.code + ` ` + i.name; }),
+          datasets: [{
+            label: `權重增減 (百分點)`,
+            data: chartItems.map(function(i) { return i.dWeight; }),
+            backgroundColor: chartItems.map(function(i) { return i.dWeight >= 0 ? cUp : cDown; }),
+            barThickness: 20
+          }]
+        },
+        options: {
+          indexAxis: `y`,
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: function(ctx) { return ` 權重變化：` + fmtSigned(ctx.parsed.x, 2, `%`); }
+              }
+            }
+          },
+          scales: {
+            x: {
+              grid: { color: cGrid },
+              ticks: { color: cText, font: { family: `IBM Plex Mono`, size: 11 }, callback: function(v) { return fmtSigned(v, 1, `%`); } }
+            },
+            y: {
+              grid: { display: false },
+              ticks: { color: cText, font: { size: 11 } }
+            }
+          }
+        }
+      });
+    }
+
+    /* =====================================================================
+       10. PERSISTENCE (GEMINI NOTEBOOK SHIM API) & BOOTSTRAP
+       ===================================================================== */
+    async function loadAppStateSafe() {
+      try {
+        if (window.notebookAppApi && typeof window.notebookAppApi.getAppState === `function`) {
+          var saved = await window.notebookAppApi.getAppState();
+          if (saved && typeof saved === `object`) {
+            if (saved.sheetId) appState.sheetId = saved.sheetId;
+            if (saved.overviewGid !== undefined) appState.overviewGid = saved.overviewGid;
+            if (saved.overviewSheet) appState.overviewSheet = saved.overviewSheet;
+            if (saved.holdingsGid !== undefined) appState.holdingsGid = saved.holdingsGid;
+            if (saved.holdingsSheet) appState.holdingsSheet = saved.holdingsSheet;
+            if (saved.endpointMode) appState.endpointMode = saved.endpointMode;
+            if (saved.colorMode === `tw` || saved.colorMode === `intl`) {
+              appState.colorMode = saved.colorMode;
+              document.documentElement.setAttribute(`data-color-mode`, appState.colorMode);
+              var lbl = document.getElementById(`color-mode-label`);
+              if (lbl) lbl.textContent = appState.colorMode === `tw` ? `配色：台股紅漲綠跌` : `配色：國際綠漲紅負`;
+            }
+          }
+        }
+      } catch (e) {
+        /* Safe fallback when running outside host */
+      }
+    }
+
+    function saveAppStateSafe() {
+      try {
+        if (window.notebookAppApi && typeof window.notebookAppApi.setAppState === `function`) {
+          window.notebookAppApi.setAppState({
+            sheetId: appState.sheetId,
+            overviewGid: appState.overviewGid,
+            overviewSheet: appState.overviewSheet,
+            holdingsGid: appState.holdingsGid,
+            holdingsSheet: appState.holdingsSheet,
+            endpointMode: appState.endpointMode,
+            colorMode: appState.colorMode
+          });
+        }
+      } catch (e) {
+        /* Ignore */
+      }
+    }
+
+    function refreshAllViews() {
+      populateDateSelectors();
+      renderKpisAndHeader();
+      renderModule1Nav();
+      renderModule2Assets();
+      renderModule3Holdings();
+      renderTacticalComparison();
+    }
+
+    document.addEventListener(`DOMContentLoaded`, async function() {
+      initBaselineData();
+      await loadAppStateSafe();
+      syncSettingsInputs();
+      refreshAllViews();
+      if (window.lucide && typeof window.lucide.createIcons === `function`) {
+        window.lucide.createIcons();
+      }
+      /* Automatically sync Google Sheet on page load */
+      syncCloudData();
+    });
+  </script>
+</body>
+</html>
