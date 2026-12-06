@@ -526,10 +526,18 @@
     .tab-panels {
       display: grid;
       grid-template-columns: minmax(0, 1fr);
+      align-items: start;
     }
     .tab-panel {
       grid-area: 1 / 1;
       min-width: 0;
+    }
+    .tab-panel:not([hidden]) {
+      position: relative;
+      z-index: 1;
+    }
+    .tab-panel[hidden] {
+      pointer-events: none;
     }
     .tab-panel .section-head {
       border-top: none;
