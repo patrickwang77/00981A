@@ -1,0 +1,11 @@
+.env
+.env.*
+gauth_credentials.json
+notebooks.json
+*credentials*.json
+*.key
+*.pem
+node_modules/
+.venv/
+__pycache__/
+.DS_Store
